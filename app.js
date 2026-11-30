@@ -119,15 +119,16 @@ function keepUntil(it) {
 
 // 카드에 보이는 게시 유지 글씨: 리뷰 전 "리뷰 후 3개월" / 유지 중 "~2027.3.20 (D-110)" / 지나면 "유지 끝"
 // keep_months: 비어 있음 = 아직 안 정함 / 0 = 유지 기간 없음 / 1 이상 = 개월 수
-// 게시 유지 기간이 끝났는지 (종료일 당일 포함)
+// 게시 유지 기간이 끝났는지 (종료일 당일 포함). 유지 기간 없음(0)도 끝난 것으로 (사용자 요청)
 function isKeepOver(it) {
+  if (it?.keep_months === 0) return true;
   const end = keepUntil(it);
   return !!end && daysFromToday(end) <= 0;
 }
 
 function keepText(it) {
   const months = parseInt(it?.keep_months, 10);
-  if (months === 0) return { text: "없음", over: false };
+  if (months === 0) return { text: "없음", over: true }; // 바로 내려도 되니 "유지 끝"과 같은 초록
   if (!months) return null;
   const end = keepUntil(it);
   if (!end && it.reviewed) return { text: `${months}개월 (완료일을 입력하세요)`, over: false }; // 예전 항목은 완료일이 없을 수 있음
