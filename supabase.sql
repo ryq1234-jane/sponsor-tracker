@@ -15,6 +15,7 @@ create table if not exists public.sponsorships (
   rejected     boolean not null default false,  -- 미선정
   received     boolean not null default false,  -- 택배 수령
   reviewed     boolean not null default false,  -- 리뷰 작성 완료
+  declined     boolean not null default false,  -- 받은 제안을 거절함
 
   received_date date,                  -- 수령일
   review_days  integer,                -- 수령 후 며칠 이내 리뷰 (예: 7)
@@ -53,6 +54,7 @@ alter table public.sponsorships add column if not exists paid_amount bigint;
 alter table public.sponsorships add column if not exists origin text;
 alter table public.sponsorships add column if not exists reviewed_date date;
 alter table public.sponsorships add column if not exists deposited boolean not null default false;
+alter table public.sponsorships add column if not exists declined boolean not null default false;
 alter table public.sponsorships drop column if exists visit_date;
 alter table public.sponsorships drop column if exists visit_time;
 

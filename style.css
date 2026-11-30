@@ -378,7 +378,8 @@ button {
 .card.is-soon { border-left-color: var(--urgent); }
 .card.is-overdue { border-left-color: var(--overdue); background: linear-gradient(rgba(104, 109, 118, 0.04), rgba(104, 109, 118, 0.04)), var(--card); }
 .card.stage-done,
-.card.stage-rejected { opacity: 0.65; }
+.card.stage-rejected,
+.card.stage-declined { opacity: 0.65; }
 
 .card-top {
   display: flex;
@@ -408,6 +409,8 @@ button {
 /* 카드 위 태그: 테두리 없이 연한 바탕 + 같은 계열의 진한 글씨, 종류마다 색 구분 (사용자 요청) */
 /* 단계 (리뷰 작성 중 등): 파랑 */
 .stage { color: #1F6FB2; background: #E4F1FC; }
+/* 제안 거절: 회색 */
+.stage-declined .stage { color: #686D76; background: #EEF0F2; }
 
 /* 모집처 (인스타 등): 보라 */
 .platform { color: #6B4FC4; background: #EFEAFD; }
@@ -1556,8 +1559,13 @@ dialog::backdrop {
 }
 
 @media (max-width: 400px) {
+  /* 탭 5개 + "새 협찬"이 한 줄에 들어가게 (거절 탭 추가로 조금 좁힘) */
+  .filters {
+    gap: 5px;
+  }
+
   .filters button {
-    padding: 8px 11px;
+    padding: 8px 8px;
   }
 }
 
