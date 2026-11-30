@@ -119,6 +119,12 @@ function keepUntil(it) {
 
 // 카드에 보이는 게시 유지 글씨: 리뷰 전 "리뷰 후 3개월" / 유지 중 "~2027.3.20 (D-110)" / 지나면 "유지 끝"
 // keep_months: 비어 있음 = 아직 안 정함 / 0 = 유지 기간 없음 / 1 이상 = 개월 수
+// 게시 유지 기간이 끝났는지 (종료일 당일 포함)
+function isKeepOver(it) {
+  const end = keepUntil(it);
+  return !!end && daysFromToday(end) <= 0;
+}
+
 function keepText(it) {
   const months = parseInt(it?.keep_months, 10);
   if (months === 0) return { text: "없음", over: false };
@@ -127,7 +133,7 @@ function keepText(it) {
   if (!end && it.reviewed) return { text: `${months}개월 (완료일을 입력하세요)`, over: false }; // 예전 항목은 완료일이 없을 수 있음
   if (!end) return { text: `리뷰 후 ${months}개월`, over: false };
   const d = daysFromToday(end);
-  if (d < 0) return { text: "유지 끝 ✓", over: true };
+  if (d <= 0) return { text: "유지 끝 ✓", over: true }; // 종료일 당일부터 끝 (달력 초록과 같게)
   const [y, m, dd] = end.split("-").map(Number);
   return { text: `~${y}.${m}.${dd} (D-${d})`, over: false };
 }
@@ -712,10 +718,16 @@ function matchesFilter(it) {
   const stage = stageOf(it);
   if (filter === "active") return !isClosed(it);
   if (filter === "applied") return stage === "planned" || stage === "applied";
-  if (filter === "done") return isClosed(it) && !isNotProceeding(it); // 취소·제안 거절은 "미진행" 탭에 따로
+  if (filter === "done") {
+    // 취소·제안 거절은 "미진행" 탭에 따로 / "유지 끝난 것만"을 고르면 게시 유지 기간이 지난 것만
+    return isClosed(it) && !isNotProceeding(it) && (keepFilter !== "over" || isKeepOver(it));
+  }
   if (filter === "declined") return isNotProceeding(it);
   return inPeriod(it, periodFrom, periodTo); // "전체": 기간을 고르면 그 사이 리뷰 마감만
 }
+
+// ----- "완료"의 게시 유지 모아 보기: "all" 전체 / "over" 유지 기간 끝난 것만 -----
+let keepFilter = "all";
 
 // ----- "전체"의 기간별 조회 (리뷰 마감일 기준) -----
 let periodFrom = ""; // "2026-11-01" 처럼, 비어 있으면 제한 없음
@@ -1084,9 +1096,18 @@ function render() {
   periodBar.hidden = filter !== "all";
   periodCount.textContent = periodOn ? `${shown.length}건` : "";
 
+  // "완료"에서만 게시 유지 모아 보기 줄 보이기
+  keepBar.hidden = filter !== "done";
+  keepBar.querySelectorAll("[data-keep]").forEach((b) => b.classList.toggle("on", b.dataset.keep === keepFilter));
+  const overCount = items.filter((it) => isClosed(it) && !isNotProceeding(it) && isKeepOver(it)).length;
+  $("keepCount").textContent = `유지 끝 ${overCount}건`;
+  const keepOn = filter === "done" && keepFilter === "over";
+
   emptyMessage.hidden = shown.length > 0;
   emptyMessage.textContent = periodOn && items.length
     ? "이 기간에 리뷰 마감인 협찬이 없어요."
+    : keepOn && items.length
+    ? "게시 유지 기간이 끝난 협찬이 없어요."
     : items.length && filter === "declined"
     ? "미진행 협찬이 없어요. 수정 창에서 \"취소\"나 \"제안 거절\"을 체크하면 여기에 모여요."
     : items.length
@@ -1185,6 +1206,14 @@ filterButtons.forEach((btn) => {
     filterButtons.forEach((b) => b.classList.toggle("active", b === btn));
     render();
   });
+});
+
+const keepBar = $("keepBar");
+keepBar.addEventListener("click", (e) => {
+  const kind = e.target.closest("[data-keep]")?.dataset.keep;
+  if (!kind) return;
+  keepFilter = kind;
+  render();
 });
 
 const periodBar = $("periodBar");

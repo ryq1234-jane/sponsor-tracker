@@ -177,6 +177,16 @@
           </div>
         </div>
 
+        <!-- "완료"에서만: 게시 유지 기간이 끝난 것만 모아 보기 -->
+        <div class="period-bar keep-bar" id="keepBar" hidden>
+          <div class="period-quick">
+            <span class="period-label">게시 유지</span>
+            <button type="button" data-keep="all">전체</button>
+            <button type="button" data-keep="over">유지 끝난 것만</button>
+            <span class="period-count" id="keepCount"></span>
+          </div>
+        </div>
+
         <!-- 목록 (리뷰 마감일 가까운 순) -->
         <main class="list" id="list"></main>
         <p class="empty" id="emptyMessage" hidden></p>

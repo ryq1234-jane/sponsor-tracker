@@ -1850,6 +1850,21 @@ dialog::backdrop {
   color: var(--text);
 }
 
+/* 게시 유지 모아 보기: 고른 버튼은 파랑 글씨 */
+.period-quick button.on {
+  color: #30AFFF;
+  border-color: #30AFFF;
+}
+
+.keep-bar .period-label {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.keep-bar .period-count {
+  color: #34B36B; /* 달력의 "게시 유지 끝"과 같은 초록 */
+}
+
 .period-count {
   font-size: 0.85rem;
   color: #30AFFF;
