@@ -467,6 +467,14 @@ button {
   color: #34B36B;
 }
 
+.keep-none-row {
+  margin: -2px 0 12px;
+}
+
+.edit-body input[name="keep_months"]:disabled {
+  opacity: 0.5;
+}
+
 /* 수정 창: 자동 계산된 유지 종료일 (읽기 전용) */
 .edit-body input#keepUntil {
   color: var(--muted);

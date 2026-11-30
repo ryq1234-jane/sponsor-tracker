@@ -118,8 +118,10 @@ function keepUntil(it) {
 }
 
 // 카드에 보이는 게시 유지 글씨: 리뷰 전 "리뷰 후 3개월" / 유지 중 "~2027.3.20 (D-110)" / 지나면 "유지 끝"
+// keep_months: 비어 있음 = 아직 안 정함 / 0 = 유지 기간 없음 / 1 이상 = 개월 수
 function keepText(it) {
   const months = parseInt(it?.keep_months, 10);
+  if (months === 0) return { text: "없음", over: false };
   if (!months) return null;
   const end = keepUntil(it);
   if (!end && it.reviewed) return { text: `${months}개월 (완료일을 입력하세요)`, over: false }; // 예전 항목은 완료일이 없을 수 있음
@@ -1427,11 +1429,16 @@ function syncReviewedDate() {
 }
 
 // 게시 유지 종료일 (읽기 전용 칸): 리뷰 완료일 + 유지 개월
+const keepNone = $("keepNone");
+
 function updateKeepUntil() {
   const f = editForm.elements;
+  // "유지 기간 없음"을 체크하면 개월 칸은 비우고 잠금
+  f.keep_months.disabled = keepNone.checked;
+  if (keepNone.checked) f.keep_months.value = "";
   const end = keepUntil({ reviewed_date: f.reviewed_date.value, keep_months: f.keep_months.value });
   $("keepUntil").value = end ? end.replace(/-/g, ". ") : "";
-  $("keepUntil").placeholder = f.keep_months.value ? "리뷰 완료 후 계산돼요" : "개월을 입력하세요";
+  $("keepUntil").placeholder = keepNone.checked ? "유지 기간 없음" : f.keep_months.value ? "리뷰 완료 후 계산돼요" : "개월을 입력하세요";
 }
 
 function setPostCount(n) {
@@ -1519,6 +1526,7 @@ function openEditor(item = null) {
   paidAmount.value = item?.paid_amount ? formatWon(item.paid_amount) : "";
   depositedInput.checked = !!item?.deposited;
   originInputs().forEach((r) => (r.checked = r.value === item?.origin));
+  keepNone.checked = item?.keep_months === 0;
   updateKeepUntil();
 
   formPosts = getPosts(item).map((p) => ({ label: p.label || "", url: p.url || "", done: !!p.done }));
@@ -1569,6 +1577,7 @@ function autoFillDue() {
 editForm.elements.received_date.addEventListener("input", autoFillDue);
 editForm.elements.review_days.addEventListener("input", autoFillDue);
 editForm.elements.keep_months.addEventListener("input", updateKeepUntil);
+keepNone.addEventListener("change", updateKeepUntil);
 editForm.elements.reviewed_date.addEventListener("input", updateKeepUntil);
 editForm.elements.reviewed_date.addEventListener("input", () => {
   if (!editForm.elements.reviewed_date.value || editForm.elements.reviewed.checked) return;
@@ -1595,6 +1604,7 @@ editForm.addEventListener("submit", async (e) => {
   });
   if (payload.review_days !== null) payload.review_days = parseInt(payload.review_days, 10) || null;
   if (payload.keep_months !== null) payload.keep_months = parseInt(payload.keep_months, 10) || null;
+  if (keepNone.checked) payload.keep_months = 0; // 0 = 유지 기간 없음
   CHECK_FIELDS.forEach((f) => (payload[f] = editForm.elements[f].checked));
   payload.apply_types = applyTypeInputs().filter((cb) => cb.checked).map((cb) => cb.dataset.applyType);
   payload.origin = originInputs().find((r) => r.checked)?.value ?? null;

@@ -167,6 +167,8 @@ eq("#reset 은 직접 못 들어감", t.authScreenFromHash("#reset"), "login");
 eq("유지 종료일 = 완료일 + 개월", t.keepUntil({ reviewed_date: "2026-11-30", keep_months: 3 }), "2027-02-28");
 eq("달 끝 넘지 않음", t.addMonths("2026-01-31", 1), "2026-02-28");
 eq("완료일 없으면 종료일 없음", t.keepUntil({ keep_months: 3 }), null);
+eq("유지 기간 없음(0)", t.keepText({ keep_months: 0 }).text, "없음");
+eq("유지 기간 없음이면 달력 표시 없음", Object.keys(t.calendarEvents([{ reviewed_date: "2026-01-10", keep_months: 0 }])).length, 0);
 eq("리뷰 전 글씨", t.keepText({ keep_months: 6 }).text, "리뷰 후 6개월");
 eq("유지 끝", t.keepText({ reviewed_date: "2020-01-01", keep_months: 1 }).text, "유지 끝 ✓");
 eq("카드에 게시 유지 표시", /게시 유지/.test(t.cardHtml({ id: "k", title: "a", keep_months: 3, posts: [], memos: [] })), true);
