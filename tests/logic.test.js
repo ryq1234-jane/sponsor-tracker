@@ -38,9 +38,9 @@ eq("며칠 비어있으면 계산 안 함", t.calcDue("2026-11-19", ""), null);
 eq("수령일 없으면 계산 안 함", t.calcDue(null, 7), null);
 
 // 체크 단계 연결
-eq("수령 체크 → 신청·선정 자동", t.cascade("received", true), { received: true, applied: true, selected: true, rejected: false, declined: false });
+eq("수령 체크 → 신청·선정 자동", t.cascade("received", true), { received: true, applied: true, selected: true, rejected: false, declined: false, refused: false });
 eq("선정 해제 → 수령·리뷰 해제", t.cascade("selected", false), { selected: false, received: false, reviewed: false });
-eq("미선정 체크", t.cascade("rejected", true), { rejected: true, applied: true, selected: false, received: false, reviewed: false, declined: false });
+eq("미선정 체크", t.cascade("rejected", true), { rejected: true, applied: true, selected: false, received: false, reviewed: false, declined: false, refused: false });
 eq("신청 체크는 미선정 그대로", t.cascade("applied", true), { applied: true });
 
 // 단계
@@ -164,8 +164,11 @@ eq("메일 링크 주소(#access_token...)는 로그인으로", t.authScreenFrom
 eq("#reset 은 직접 못 들어감", t.authScreenFromHash("#reset"), "login");
 
 // 오류 문구
+eq("제안 거절이면 단계는 제안 거절", t.stageOf({ refused: true }), "refused");
+eq("제안 거절 체크하면 취소는 해제", t.cascade("refused", true).declined, false);
+eq("제안 거절도 달력에 안 나옴", Object.keys(t.calendarEvents([{ review_due: "2026-12-01", refused: true }])).length, 0);
 eq("진행 취소면 단계는 취소", t.stageOf({ declined: true, applied: true, origin: "offered" }), "declined");
-eq("진행 취소 체크하면 선정 이후 해제", JSON.stringify(t.cascade("declined", true)), JSON.stringify({ declined: true, selected: false, rejected: false, received: false, reviewed: false }));
+eq("진행 취소 체크하면 선정 이후 해제", JSON.stringify(t.cascade("declined", true)), JSON.stringify({ declined: true, selected: false, rejected: false, received: false, reviewed: false, refused: false }));
 eq("선정 체크하면 진행 취소 해제", t.cascade("selected", true).declined, false);
 eq("진행 취소는 달력에 안 나옴", Object.keys(t.calendarEvents([{ review_due: "2026-12-01", declined: true }])).length, 0);
 eq("초대 코드 거절", t.friendlyError({ message: "Database error saving new user" }), "초대 코드가 올바르지 않거나 마감됐어요. 안내받은 코드를 다시 확인해 주세요.");

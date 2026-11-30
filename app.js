@@ -147,10 +147,12 @@ const STAGES = {
   received: { label: "리뷰 작성 중", order: 4 },
   done:     { label: "완료",         order: 5 },
   rejected: { label: "미선정",       order: 6 },
-  declined: { label: "진행 취소",    order: 7 }, // 진행하지 않기로 함 (받은 제안 거절 등)
+  declined: { label: "취소",         order: 7 }, // 진행하다가 취소함
+  refused:  { label: "제안 거절",    order: 8 }, // 받은 제안을 거절함
 };
 
 function stageOf(it) {
+  if (it.refused) return "refused";
   if (it.declined) return "declined";
   if (it.reviewed) return "done";
   if (it.rejected) return "rejected";
@@ -160,7 +162,9 @@ function stageOf(it) {
   return "planned";
 }
 
-const isClosed = (it) => ["done", "rejected", "declined"].includes(stageOf(it));
+// "미진행": 취소 또는 제안 거절 (따로 "미진행" 탭에 모음)
+const isNotProceeding = (it) => !!(it.declined || it.refused);
+const isClosed = (it) => ["done", "rejected", "declined", "refused"].includes(stageOf(it));
 
 // 게시물 체크리스트 [{label, url, done}, ...]
 // 예전에 만든 항목(posts가 비어 있음)은 "리뷰 작성" 체크와 리뷰 URL로 게시물 1개를 만들어서 보여줌
@@ -213,18 +217,19 @@ const FLOW = ["applied", "selected", "received", "reviewed"];
 function cascade(field, value) {
   const changes = { [field]: value };
   if (field === "rejected") {
-    if (value) Object.assign(changes, { applied: true, selected: false, received: false, reviewed: false, declined: false });
+    if (value) Object.assign(changes, { applied: true, selected: false, received: false, reviewed: false, declined: false, refused: false });
     return changes;
   }
-  // 진행 취소: 진행하지 않으니 선정 이후 체크는 모두 해제
-  if (field === "declined") {
-    if (value) Object.assign(changes, { selected: false, rejected: false, received: false, reviewed: false });
+  // 취소 / 제안 거절: 진행하지 않으니 선정 이후 체크는 해제 (둘 중 하나만)
+  if (field === "declined" || field === "refused") {
+    const other = field === "declined" ? "refused" : "declined";
+    if (value) Object.assign(changes, { selected: false, rejected: false, received: false, reviewed: false, [other]: false });
     return changes;
   }
   const idx = FLOW.indexOf(field);
   if (value) {
     FLOW.slice(0, idx).forEach((f) => (changes[f] = true)); // 앞 단계는 모두 체크
-    if (idx >= 1) Object.assign(changes, { rejected: false, declined: false }); // 선정 이후면 미선정·진행 취소 해제
+    if (idx >= 1) Object.assign(changes, { rejected: false, declined: false, refused: false }); // 선정 이후면 미선정·취소·제안 거절 해제
   } else {
     FLOW.slice(idx + 1).forEach((f) => (changes[f] = false)); // 뒤 단계는 모두 해제
   }
@@ -678,8 +683,8 @@ function matchesFilter(it) {
   const stage = stageOf(it);
   if (filter === "active") return !isClosed(it);
   if (filter === "applied") return stage === "planned" || stage === "applied";
-  if (filter === "done") return isClosed(it) && stage !== "declined"; // 진행 취소는 "취소" 탭에 따로
-  if (filter === "declined") return stage === "declined";
+  if (filter === "done") return isClosed(it) && !isNotProceeding(it); // 취소·제안 거절은 "미진행" 탭에 따로
+  if (filter === "declined") return isNotProceeding(it);
   return inPeriod(it, periodFrom, periodTo); // "전체": 기간을 고르면 그 사이 리뷰 마감만
 }
 
@@ -864,7 +869,7 @@ const ymd = (y, m, d) => {
 function calendarEvents(list) {
   const map = {};
   list.forEach((it) => {
-    if (it.review_due && !it.declined) (map[it.review_due] ||= []).push({ item: it }); // 진행 취소는 달력에서 뺌
+    if (it.review_due && !isNotProceeding(it)) (map[it.review_due] ||= []).push({ item: it }); // 미진행은 달력에서 뺌
   });
   return map;
 }
@@ -1047,7 +1052,7 @@ function render() {
   emptyMessage.textContent = periodOn && items.length
     ? "이 기간에 리뷰 마감인 협찬이 없어요."
     : items.length && filter === "declined"
-    ? "진행 취소한 협찬이 없어요. 수정 창에서 \"진행 취소\"를 체크하면 여기에 모여요."
+    ? "미진행 협찬이 없어요. 수정 창에서 \"취소\"나 \"제안 거절\"을 체크하면 여기에 모여요."
     : items.length
     ? "이 목록에는 아직 항목이 없어요."
     : "아직 등록한 협찬이 없어요. 오른쪽 위 \"+ 새 협찬\"으로 추가해 보세요.";
@@ -1454,7 +1459,7 @@ paidAmount.addEventListener("input", () => {
   }
 });
 
-const CHECK_FIELDS = ["applied", "selected", "rejected", "received", "reviewed", "declined"];
+const CHECK_FIELDS = ["applied", "selected", "rejected", "received", "reviewed", "declined", "refused"];
 
 function openEditor(item = null) {
   editingId = item?.id ?? null;
