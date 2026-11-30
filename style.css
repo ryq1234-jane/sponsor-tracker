@@ -462,9 +462,14 @@ button {
   font-weight: 700;
 }
 
-/* 게시 유지 기간이 끝나면 달력과 같은 초록으로 */
+/* 게시 유지 기간이 끝나면 달력과 같은 초록으로 (아직 안 지움) */
 .meta .keep.is-over dd {
   color: #34B36B;
+}
+
+/* 게시물까지 지웠으면 회색 */
+.meta .keep.is-removed dd {
+  color: var(--muted);
 }
 
 .keep-none-row {
@@ -1854,6 +1859,21 @@ dialog::backdrop {
 .period-quick button.on {
   color: #30AFFF;
   border-color: #30AFFF;
+}
+
+.period-quick button {
+  white-space: nowrap;
+}
+
+.keep-bar .period-quick {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 560px) {
+  /* 휴대폰: 버튼은 한 줄, 건수는 아래 줄로 */
+  .keep-bar .period-count {
+    flex-basis: 100%;
+  }
 }
 
 .keep-bar .period-label {

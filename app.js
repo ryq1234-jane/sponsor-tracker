@@ -117,8 +117,6 @@ function keepUntil(it) {
   return addMonths(it.reviewed_date, months);
 }
 
-// 카드에 보이는 게시 유지 글씨: 리뷰 전 "리뷰 후 3개월" / 유지 중 "~2027.3.20 (D-110)" / 지나면 "유지 끝"
-// keep_months: 비어 있음 = 아직 안 정함 / 0 = 유지 기간 없음 / 1 이상 = 개월 수
 // 게시 유지 기간이 끝났는지 (종료일 당일 포함). 유지 기간 없음(0)도 끝난 것으로 (사용자 요청)
 function isKeepOver(it) {
   if (it?.keep_months === 0) return true;
@@ -126,15 +124,22 @@ function isKeepOver(it) {
   return !!end && daysFromToday(end) <= 0;
 }
 
+// 카드에 보이는 게시 유지 글씨: 리뷰 전 "리뷰 후 3개월" / 유지 중 "~2027.3.20 (D-110)"
+// 끝나면 "유지 끝 · 삭제 전"(초록) → 게시물을 지우고 체크하면 "삭제 완료 ✓"(회색)
+// keep_months: 비어 있음 = 아직 안 정함 / 0 = 유지 기간 없음 / 1 이상 = 개월 수
 function keepText(it) {
   const months = parseInt(it?.keep_months, 10);
-  if (months === 0) return { text: "없음", over: true }; // 바로 내려도 되니 "유지 끝"과 같은 초록
+  if (months === 0) {
+    return it.taken_down ? { text: "없음 · 삭제 완료 ✓", over: false, removed: true } : { text: "없음 · 삭제 전", over: true };
+  }
   if (!months) return null;
   const end = keepUntil(it);
   if (!end && it.reviewed) return { text: `${months}개월 (완료일을 입력하세요)`, over: false }; // 예전 항목은 완료일이 없을 수 있음
   if (!end) return { text: `리뷰 후 ${months}개월`, over: false };
   const d = daysFromToday(end);
-  if (d <= 0) return { text: "유지 끝 ✓", over: true }; // 종료일 당일부터 끝 (달력 초록과 같게)
+  if (d <= 0) { // 종료일 당일부터 끝 (달력 초록과 같게)
+    return it.taken_down ? { text: "삭제 완료 ✓", over: false, removed: true } : { text: "유지 끝 · 삭제 전", over: true };
+  }
   const [y, m, dd] = end.split("-").map(Number);
   return { text: `~${y}.${m}.${dd} (D-${d})`, over: false };
 }
@@ -721,7 +726,11 @@ function matchesFilter(it) {
   if (filter === "applied") return stage === "planned" || stage === "applied";
   if (filter === "done") {
     // 취소·제안 거절은 "미진행" 탭에 따로 / "유지 끝난 것만"을 고르면 게시 유지 기간이 지난 것만
-    return isClosed(it) && !isNotProceeding(it) && (keepFilter !== "over" || isKeepOver(it));
+    // "삭제 전": 유지 기간이 끝났는데 아직 게시물을 안 지운 것
+    if (!isClosed(it) || isNotProceeding(it)) return false;
+    if (keepFilter === "over") return isKeepOver(it);
+    if (keepFilter === "todelete") return isKeepOver(it) && !it.taken_down;
+    return true;
   }
   if (filter === "declined") return isNotProceeding(it);
   return inPeriod(it, periodFrom, periodTo); // "전체": 기간을 고르면 그 사이 리뷰 마감만
@@ -852,7 +861,7 @@ function cardHtml(it) {
         ${received ? `<div><dt>수령</dt><dd>${received}</dd></div>` : ""}
         ${it.review_due ? `<div><dt>리뷰 마감</dt><dd>${formatDate(it.review_due)}</dd></div>` : ""}
         ${!it.review_due && it.review_days ? `<div><dt>리뷰</dt><dd>수령 후 ${it.review_days}일 이내</dd></div>` : ""}
-        ${keepText(it) ? `<div class="keep ${keepText(it).over ? "is-over" : ""}"><dt>게시 유지</dt><dd>${keepText(it).text}</dd></div>` : ""}
+        ${keepText(it) ? `<div class="keep ${keepText(it).over ? "is-over" : ""} ${keepText(it).removed ? "is-removed" : ""}"><dt>게시 유지</dt><dd>${keepText(it).text}</dd></div>` : ""}
       </dl>` : ""}
 
       <div class="checks-row">
@@ -1001,7 +1010,7 @@ function calendarHtml(list, year, month, selected, withSummary = false) {
     ? picked.map((ev) => `
       <li>
         <button type="button" class="cal-event" data-cal-edit="${ev.item.id}">
-          <span class="ev-tag ${eventClass(ev)}">${ev.kind === "keep" ? (eventClass(ev) === "ev-keep" ? "유지 끝 ✓" : "유지 종료") : "리뷰 마감"}</span>
+          <span class="ev-tag ${eventClass(ev)}">${ev.kind === "keep" ? (eventClass(ev) === "ev-keep" ? (ev.item.taken_down ? "삭제 완료 ✓" : "유지 끝 · 삭제 전") : "유지 종료") : "리뷰 마감"}</span>
           <span class="cal-event-title">${esc(ev.item.title)}</span>
           ${ev.kind === "keep" ? "" : dueBadge(ev.item)}
         </button>
@@ -1100,15 +1109,16 @@ function render() {
   // "완료"에서만 게시 유지 모아 보기 줄 보이기
   keepBar.hidden = filter !== "done";
   keepBar.querySelectorAll("[data-keep]").forEach((b) => b.classList.toggle("on", b.dataset.keep === keepFilter));
-  const overCount = items.filter((it) => isClosed(it) && !isNotProceeding(it) && isKeepOver(it)).length;
-  $("keepCount").textContent = `유지 끝 ${overCount}건`;
-  const keepOn = filter === "done" && keepFilter === "over";
+  const overList = items.filter((it) => isClosed(it) && !isNotProceeding(it) && isKeepOver(it));
+  const toDelete = overList.filter((it) => !it.taken_down).length;
+  $("keepCount").textContent = `유지 끝 ${overList.length}건 · 삭제 전 ${toDelete}건`;
+  const keepOn = filter === "done" && keepFilter !== "all";
 
   emptyMessage.hidden = shown.length > 0;
   emptyMessage.textContent = periodOn && items.length
     ? "이 기간에 리뷰 마감인 협찬이 없어요."
     : keepOn && items.length
-    ? "게시 유지 기간이 끝난 협찬이 없어요."
+    ? (keepFilter === "todelete" ? "지워야 할 게시물이 없어요. 모두 삭제했어요 ✓" : "게시 유지 기간이 끝난 협찬이 없어요.")
     : items.length && filter === "declined"
     ? "미진행 협찬이 없어요. 수정 창에서 \"취소\"나 \"제안 거절\"을 체크하면 여기에 모여요."
     : items.length
@@ -1557,6 +1567,7 @@ function openEditor(item = null) {
   depositedInput.checked = !!item?.deposited;
   originInputs().forEach((r) => (r.checked = r.value === item?.origin));
   keepNone.checked = item?.keep_months === 0;
+  $("takenDown").checked = !!item?.taken_down;
   updateKeepUntil();
 
   formPosts = getPosts(item).map((p) => ({ label: p.label || "", url: p.url || "", done: !!p.done }));
@@ -1635,6 +1646,7 @@ editForm.addEventListener("submit", async (e) => {
   if (payload.review_days !== null) payload.review_days = parseInt(payload.review_days, 10) || null;
   if (payload.keep_months !== null) payload.keep_months = parseInt(payload.keep_months, 10) || null;
   if (keepNone.checked) payload.keep_months = 0; // 0 = 유지 기간 없음
+  payload.taken_down = $("takenDown").checked; // 유지 기간이 끝나서 게시물을 지웠는지
   CHECK_FIELDS.forEach((f) => (payload[f] = editForm.elements[f].checked));
   payload.apply_types = applyTypeInputs().filter((cb) => cb.checked).map((cb) => cb.dataset.applyType);
   payload.origin = originInputs().find((r) => r.checked)?.value ?? null;
