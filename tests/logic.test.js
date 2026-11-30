@@ -20,7 +20,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
-vm.runInContext(src + "\n;globalThis.__t = { cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
+vm.runInContext(src + "\n;globalThis.__t = { addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
 const t = ctx.__t;
 
 let fail = 0;
@@ -164,6 +164,15 @@ eq("메일 링크 주소(#access_token...)는 로그인으로", t.authScreenFrom
 eq("#reset 은 직접 못 들어감", t.authScreenFromHash("#reset"), "login");
 
 // 오류 문구
+eq("유지 종료일 = 완료일 + 개월", t.keepUntil({ reviewed_date: "2026-11-30", keep_months: 3 }), "2027-02-28");
+eq("달 끝 넘지 않음", t.addMonths("2026-01-31", 1), "2026-02-28");
+eq("완료일 없으면 종료일 없음", t.keepUntil({ keep_months: 3 }), null);
+eq("리뷰 전 글씨", t.keepText({ keep_months: 6 }).text, "리뷰 후 6개월");
+eq("유지 끝", t.keepText({ reviewed_date: "2020-01-01", keep_months: 1 }).text, "유지 끝 ✓");
+eq("카드에 게시 유지 표시", /게시 유지/.test(t.cardHtml({ id: "k", title: "a", keep_months: 3, posts: [], memos: [] })), true);
+eq("게시 유지 끝나는 날 달력에 표시", t.calendarEvents([{ reviewed: true, reviewed_date: "2026-01-10", keep_months: 1 }])["2026-02-10"][0].kind, "keep");
+eq("지난 유지 끝은 초록", t.eventClass({ kind: "keep", item: { reviewed_date: "2020-01-01", keep_months: 1 } }), "ev-keep");
+eq("앞으로 유지 끝은 연한 초록", t.eventClass({ kind: "keep", item: { reviewed_date: "2099-01-01", keep_months: 1 } }), "ev-keep-wait");
 eq("제안 거절이면 단계는 제안 거절", t.stageOf({ refused: true }), "refused");
 eq("제안 거절 체크하면 취소는 해제", t.cascade("refused", true).declined, false);
 eq("제안 거절도 달력에 안 나옴", Object.keys(t.calendarEvents([{ review_due: "2026-12-01", refused: true }])).length, 0);

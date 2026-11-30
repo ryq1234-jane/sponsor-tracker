@@ -22,6 +22,7 @@ create table if not exists public.sponsorships (
   review_days  integer,                -- 수령 후 며칠 이내 리뷰 (예: 7)
   review_due   date,                   -- 리뷰 마감일
   reviewed_date date,                  -- 리뷰 완료일 (월별 정산 기준)
+  keep_months  integer,                -- 게시 유지 기간 (개월) — 종료일 = 완료일 + 개월
 
   recruit_url  text,                   -- 모집 글 주소
   review_url   text,                   -- (예전 버전) 작성한 리뷰 주소 — 지금은 posts 사용
@@ -57,6 +58,7 @@ alter table public.sponsorships add column if not exists reviewed_date date;
 alter table public.sponsorships add column if not exists deposited boolean not null default false;
 alter table public.sponsorships add column if not exists declined boolean not null default false;
 alter table public.sponsorships add column if not exists refused boolean not null default false;
+alter table public.sponsorships add column if not exists keep_months integer;  -- 게시 유지 기간 (개월)
 alter table public.sponsorships drop column if exists visit_date;
 alter table public.sponsorships drop column if exists visit_time;
 

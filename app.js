@@ -103,6 +103,33 @@ function addDays(dateStr, days) {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 }
 
+// 리뷰 완료일 + N개월 → 게시 유지 종료일 (1/31 + 1개월 = 2/28처럼 달 끝을 넘지 않게)
+function addMonths(dateStr, months) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const last = new Date(y, m - 1 + months + 1, 0).getDate(); // 그 달의 마지막 날
+  const t = new Date(y, m - 1 + months, Math.min(d, last));
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+
+function keepUntil(it) {
+  const months = parseInt(it?.keep_months, 10);
+  if (!it?.reviewed_date || !months || months < 1) return null;
+  return addMonths(it.reviewed_date, months);
+}
+
+// 카드에 보이는 게시 유지 글씨: 리뷰 전 "리뷰 후 3개월" / 유지 중 "~2027.3.20 (D-110)" / 지나면 "유지 끝"
+function keepText(it) {
+  const months = parseInt(it?.keep_months, 10);
+  if (!months) return null;
+  const end = keepUntil(it);
+  if (!end && it.reviewed) return { text: `${months}개월 (완료일을 입력하세요)`, over: false }; // 예전 항목은 완료일이 없을 수 있음
+  if (!end) return { text: `리뷰 후 ${months}개월`, over: false };
+  const d = daysFromToday(end);
+  if (d < 0) return { text: "유지 끝 ✓", over: true };
+  const [y, m, dd] = end.split("-").map(Number);
+  return { text: `~${y}.${m}.${dd} (D-${d})`, over: false };
+}
+
 // 수령일 + "며칠 이내" → 리뷰 마감일 (둘 중 하나라도 없으면 계산 안 함)
 function calcDue(receivedDate, reviewDays) {
   const days = parseInt(reviewDays, 10);
@@ -805,11 +832,12 @@ function cardHtml(it) {
       <h3 class="card-title">${esc(it.title)}</h3>
       ${it.offer ? `<p class="offer"><b>↳</b> ${esc(it.offer)}</p>` : ""}
 
-      ${received || it.review_due || it.review_days ? `
+      ${received || it.review_due || it.review_days || keepText(it) ? `
       <dl class="meta">
         ${received ? `<div><dt>수령</dt><dd>${received}</dd></div>` : ""}
         ${it.review_due ? `<div><dt>리뷰 마감</dt><dd>${formatDate(it.review_due)}</dd></div>` : ""}
         ${!it.review_due && it.review_days ? `<div><dt>리뷰</dt><dd>수령 후 ${it.review_days}일 이내</dd></div>` : ""}
+        ${keepText(it) ? `<div class="keep ${keepText(it).over ? "is-over" : ""}"><dt>게시 유지</dt><dd>${keepText(it).text}</dd></div>` : ""}
       </dl>` : ""}
 
       <div class="checks-row">
@@ -865,17 +893,22 @@ const ymd = (y, m, d) => {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 };
 
-// { "2026-11-26": [{ item }, ...] }
+// { "2026-11-26": [{ item, kind }, ...] }  kind: "due" 리뷰 마감 / "keep" 게시 유지 끝
 function calendarEvents(list) {
   const map = {};
   list.forEach((it) => {
-    if (it.review_due && !isNotProceeding(it)) (map[it.review_due] ||= []).push({ item: it }); // 미진행은 달력에서 뺌
+    if (isNotProceeding(it)) return; // 미진행은 달력에서 뺌
+    if (it.review_due) (map[it.review_due] ||= []).push({ item: it, kind: "due" });
+    const keepEnd = keepUntil(it);
+    if (keepEnd) (map[keepEnd] ||= []).push({ item: it, kind: "keep" });
   });
   return map;
 }
 
-// 일정 점 색깔: 남은 날짜에 따라, 끝난 건 회색
+// 일정 바 색깔: 리뷰 마감은 남은 날짜에 따라, 끝난 건 파랑
+// 게시 유지 끝: 종료된 건 초록, 아직이면 연한 초록 (사용자 요청)
 function eventClass(ev) {
+  if (ev.kind === "keep") return daysFromToday(keepUntil(ev.item)) <= 0 ? "ev-keep" : "ev-keep-wait";
   if (isClosed(ev.item)) return "ev-done";
   const d = daysFromToday(ev.item.review_due);
   return d < 0 ? "ev-overdue" : d <= 3 ? "ev-soon" : "ev-due";
@@ -953,9 +986,9 @@ function calendarHtml(list, year, month, selected, withSummary = false) {
     ? picked.map((ev) => `
       <li>
         <button type="button" class="cal-event" data-cal-edit="${ev.item.id}">
-          <span class="ev-tag ${eventClass(ev)}">리뷰 마감</span>
+          <span class="ev-tag ${eventClass(ev)}">${ev.kind === "keep" ? (eventClass(ev) === "ev-keep" ? "유지 끝 ✓" : "유지 종료") : "리뷰 마감"}</span>
           <span class="cal-event-title">${esc(ev.item.title)}</span>
-          ${dueBadge(ev.item)}
+          ${ev.kind === "keep" ? "" : dueBadge(ev.item)}
         </button>
       </li>`).join("")
     : `<li class="cal-none">일정이 없어요.</li>`;
@@ -974,6 +1007,7 @@ function calendarHtml(list, year, month, selected, withSummary = false) {
     <div class="cal-legend">
       <span><i class="ev-due"></i>리뷰 마감</span>
       <span><i class="ev-done"></i>완료</span>
+      <span><i class="ev-keep"></i>게시 유지 끝</span>
     </div>
     ${withSummary ? `<div class="mini-summary">${summaryHtml(list)}</div>` : ""}
     <div class="cal-list">
@@ -1319,7 +1353,7 @@ settleBody.addEventListener("toggle", (e) => {
 }, true);
 
 // ===== 8. 추가 / 수정 창 =====
-const TEXT_FIELDS = ["title", "platform", "offer", "received_date", "review_days", "review_due", "reviewed_date", "recruit_url"];
+const TEXT_FIELDS = ["title", "platform", "offer", "received_date", "review_days", "review_due", "reviewed_date", "keep_months", "recruit_url"];
 const MAX_POSTS = 10;
 const MAX_MEMOS = 20;
 
@@ -1389,6 +1423,15 @@ function syncReviewedDate() {
   const f = editForm.elements;
   if (f.reviewed.checked && !f.reviewed_date.value) f.reviewed_date.value = todayStr();
   if (!f.reviewed.checked) f.reviewed_date.value = "";
+  updateKeepUntil();
+}
+
+// 게시 유지 종료일 (읽기 전용 칸): 리뷰 완료일 + 유지 개월
+function updateKeepUntil() {
+  const f = editForm.elements;
+  const end = keepUntil({ reviewed_date: f.reviewed_date.value, keep_months: f.keep_months.value });
+  $("keepUntil").value = end ? end.replace(/-/g, ". ") : "";
+  $("keepUntil").placeholder = f.keep_months.value ? "리뷰 완료 후 계산돼요" : "개월을 입력하세요";
 }
 
 function setPostCount(n) {
@@ -1476,6 +1519,7 @@ function openEditor(item = null) {
   paidAmount.value = item?.paid_amount ? formatWon(item.paid_amount) : "";
   depositedInput.checked = !!item?.deposited;
   originInputs().forEach((r) => (r.checked = r.value === item?.origin));
+  updateKeepUntil();
 
   formPosts = getPosts(item).map((p) => ({ label: p.label || "", url: p.url || "", done: !!p.done }));
   renderPostRows();
@@ -1524,6 +1568,8 @@ function autoFillDue() {
 
 editForm.elements.received_date.addEventListener("input", autoFillDue);
 editForm.elements.review_days.addEventListener("input", autoFillDue);
+editForm.elements.keep_months.addEventListener("input", updateKeepUntil);
+editForm.elements.reviewed_date.addEventListener("input", updateKeepUntil);
 editForm.elements.reviewed_date.addEventListener("input", () => {
   if (!editForm.elements.reviewed_date.value || editForm.elements.reviewed.checked) return;
   Object.entries(cascade("reviewed", true)).forEach(([k, v]) => (editForm.elements[k].checked = v));
@@ -1548,6 +1594,7 @@ editForm.addEventListener("submit", async (e) => {
     payload[f] = v === "" ? null : v; // 빈 칸은 "없음"으로 저장
   });
   if (payload.review_days !== null) payload.review_days = parseInt(payload.review_days, 10) || null;
+  if (payload.keep_months !== null) payload.keep_months = parseInt(payload.keep_months, 10) || null;
   CHECK_FIELDS.forEach((f) => (payload[f] = editForm.elements[f].checked));
   payload.apply_types = applyTypeInputs().filter((cb) => cb.checked).map((cb) => cb.dataset.applyType);
   payload.origin = originInputs().find((r) => r.checked)?.value ?? null;

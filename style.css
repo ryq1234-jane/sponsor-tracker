@@ -462,6 +462,19 @@ button {
   font-weight: 700;
 }
 
+/* 게시 유지 기간이 끝나면 달력과 같은 초록으로 */
+.meta .keep.is-over dd {
+  color: #34B36B;
+}
+
+/* 수정 창: 자동 계산된 유지 종료일 (읽기 전용) */
+.edit-body input#keepUntil {
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--line);
+  cursor: default;
+}
+
 /* 카드 안의 진행 표시 (누를 수 없음, 체크는 수정 창에서) */
 .checks-row {
   display: grid;
@@ -1171,6 +1184,8 @@ dialog::backdrop {
 .ev-due { background: var(--primary); }
 .ev-soon { background: var(--urgent); } /* 3일 내 마감 점: 빨강 */
 .ev-overdue { background: var(--overdue); }
+.ev-keep { background: #34B36B; } /* 게시 유지 기간이 끝난 날: 초록 (사용자 요청) */
+.ev-keep-wait { background: #BFE8CF; } /* 게시 유지가 끝날 예정인 날: 연한 초록 */
 .ev-done { background: #30AFFF; } /* 완료된 리뷰 마감 점: 파랑 ("+ 새 협찬"과 같은 색) */
 
 .cal-legend {
@@ -1758,8 +1773,13 @@ dialog::backdrop {
 }
 
 /* 진한 "리뷰 마감" 태그 위 글씨는 흰색 */
-.ev-tag.ev-due {
+.ev-tag.ev-due,
+.ev-tag.ev-keep {
   color: var(--on-primary);
+}
+
+.ev-tag.ev-keep-wait {
+  color: #1E7A47;
 }
 
 /* ===== "전체" 탭: 기간별 조회 (리뷰 마감일 기준) ===== */
