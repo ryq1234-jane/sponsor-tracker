@@ -147,7 +147,7 @@ const STAGES = {
   received: { label: "리뷰 작성 중", order: 4 },
   done:     { label: "완료",         order: 5 },
   rejected: { label: "미선정",       order: 6 },
-  declined: { label: "제안 거절",    order: 7 }, // 받은 제안을 내가 거절함
+  declined: { label: "진행 취소",    order: 7 }, // 진행하지 않기로 함 (받은 제안 거절 등)
 };
 
 function stageOf(it) {
@@ -216,7 +216,7 @@ function cascade(field, value) {
     if (value) Object.assign(changes, { applied: true, selected: false, received: false, reviewed: false, declined: false });
     return changes;
   }
-  // 제안 거절: 진행하지 않으니 선정 이후 체크는 모두 해제
+  // 진행 취소: 진행하지 않으니 선정 이후 체크는 모두 해제
   if (field === "declined") {
     if (value) Object.assign(changes, { selected: false, rejected: false, received: false, reviewed: false });
     return changes;
@@ -224,7 +224,7 @@ function cascade(field, value) {
   const idx = FLOW.indexOf(field);
   if (value) {
     FLOW.slice(0, idx).forEach((f) => (changes[f] = true)); // 앞 단계는 모두 체크
-    if (idx >= 1) Object.assign(changes, { rejected: false, declined: false }); // 선정 이후면 미선정·거절 해제
+    if (idx >= 1) Object.assign(changes, { rejected: false, declined: false }); // 선정 이후면 미선정·진행 취소 해제
   } else {
     FLOW.slice(idx + 1).forEach((f) => (changes[f] = false)); // 뒤 단계는 모두 해제
   }
@@ -678,7 +678,7 @@ function matchesFilter(it) {
   const stage = stageOf(it);
   if (filter === "active") return !isClosed(it);
   if (filter === "applied") return stage === "planned" || stage === "applied";
-  if (filter === "done") return isClosed(it) && stage !== "declined"; // 거절한 제안은 "거절" 탭에 따로
+  if (filter === "done") return isClosed(it) && stage !== "declined"; // 진행 취소는 "취소" 탭에 따로
   if (filter === "declined") return stage === "declined";
   return inPeriod(it, periodFrom, periodTo); // "전체": 기간을 고르면 그 사이 리뷰 마감만
 }
@@ -864,7 +864,7 @@ const ymd = (y, m, d) => {
 function calendarEvents(list) {
   const map = {};
   list.forEach((it) => {
-    if (it.review_due && !it.declined) (map[it.review_due] ||= []).push({ item: it }); // 거절한 제안은 달력에서 뺌
+    if (it.review_due && !it.declined) (map[it.review_due] ||= []).push({ item: it }); // 진행 취소는 달력에서 뺌
   });
   return map;
 }
@@ -1047,7 +1047,7 @@ function render() {
   emptyMessage.textContent = periodOn && items.length
     ? "이 기간에 리뷰 마감인 협찬이 없어요."
     : items.length && filter === "declined"
-    ? "거절한 제안이 없어요. 수정 창에서 \"제안 거절\"을 체크하면 여기에 모여요."
+    ? "진행 취소한 협찬이 없어요. 수정 창에서 \"진행 취소\"를 체크하면 여기에 모여요."
     : items.length
     ? "이 목록에는 아직 항목이 없어요."
     : "아직 등록한 협찬이 없어요. 오른쪽 위 \"+ 새 협찬\"으로 추가해 보세요.";
@@ -1499,8 +1499,6 @@ CHECK_FIELDS.forEach((f) => {
       renderPostRows();
       syncReviewedDate();
     }
-    // 제안 거절을 체크하면 경로는 "제안 받음"으로
-    if (changes.declined) originInputs().forEach((r) => (r.checked = r.value === "offered"));
     // 수령 체크 시 수령일이 비어 있으면 오늘로
     if (changes.received && !editForm.elements.received_date.value) {
       editForm.elements.received_date.value = todayStr();

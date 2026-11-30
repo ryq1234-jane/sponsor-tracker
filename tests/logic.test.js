@@ -164,10 +164,10 @@ eq("메일 링크 주소(#access_token...)는 로그인으로", t.authScreenFrom
 eq("#reset 은 직접 못 들어감", t.authScreenFromHash("#reset"), "login");
 
 // 오류 문구
-eq("제안 거절이면 단계는 거절", t.stageOf({ declined: true, applied: true, origin: "offered" }), "declined");
-eq("거절 체크하면 선정 이후 해제", JSON.stringify(t.cascade("declined", true)), JSON.stringify({ declined: true, selected: false, rejected: false, received: false, reviewed: false }));
-eq("선정 체크하면 거절 해제", t.cascade("selected", true).declined, false);
-eq("거절한 제안은 달력에 안 나옴", Object.keys(t.calendarEvents([{ review_due: "2026-12-01", declined: true }])).length, 0);
+eq("진행 취소면 단계는 취소", t.stageOf({ declined: true, applied: true, origin: "offered" }), "declined");
+eq("진행 취소 체크하면 선정 이후 해제", JSON.stringify(t.cascade("declined", true)), JSON.stringify({ declined: true, selected: false, rejected: false, received: false, reviewed: false }));
+eq("선정 체크하면 진행 취소 해제", t.cascade("selected", true).declined, false);
+eq("진행 취소는 달력에 안 나옴", Object.keys(t.calendarEvents([{ review_due: "2026-12-01", declined: true }])).length, 0);
 eq("초대 코드 거절", t.friendlyError({ message: "Database error saving new user" }), "초대 코드가 올바르지 않거나 마감됐어요. 안내받은 코드를 다시 확인해 주세요.");
 eq("로그인 실패", t.friendlyError({ message: "Invalid login credentials" }), "이메일 또는 비밀번호가 맞지 않아요.");
 eq("같은 비밀번호로 변경", t.friendlyError({ message: "New password should be different from the old password." }), "지금 쓰는 비밀번호와 다른 비밀번호를 입력해 주세요.");

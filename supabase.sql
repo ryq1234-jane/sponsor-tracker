@@ -15,7 +15,7 @@ create table if not exists public.sponsorships (
   rejected     boolean not null default false,  -- 미선정
   received     boolean not null default false,  -- 택배 수령
   reviewed     boolean not null default false,  -- 리뷰 작성 완료
-  declined     boolean not null default false,  -- 받은 제안을 거절함
+  declined     boolean not null default false,  -- 진행 취소 (받은 제안 거절 등)
 
   received_date date,                  -- 수령일
   review_days  integer,                -- 수령 후 며칠 이내 리뷰 (예: 7)
