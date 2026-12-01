@@ -20,7 +20,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
-vm.runInContext(src + "\n;globalThis.__t = { isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
+vm.runInContext(src + "\n;globalThis.__t = { isInProgress, isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
 const t = ctx.__t;
 
 let fail = 0;
@@ -181,6 +181,10 @@ eq("카드에 게시 유지 표시", /게시 유지/.test(t.cardHtml({ id: "k", 
 eq("게시 유지 끝나는 날 달력에 표시", t.calendarEvents([{ reviewed: true, reviewed_date: "2026-01-10", keep_months: 1 }])["2026-02-10"][0].kind, "keep");
 eq("지난 유지 끝은 초록", t.eventClass({ kind: "keep", item: { reviewed_date: "2020-01-01", keep_months: 1 } }), "ev-keep");
 eq("앞으로 유지 끝은 연한 초록", t.eventClass({ kind: "keep", item: { reviewed_date: "2099-01-01", keep_months: 1 } }), "ev-keep-wait");
+eq("선정 대기는 진행 중 아님", t.isInProgress({ applied: true }), false);
+eq("신청 전은 진행 중 아님", t.isInProgress({}), false);
+eq("선정되면 진행 중", t.isInProgress({ applied: true, selected: true }), true);
+eq("수령하면 진행 중", t.isInProgress({ applied: true, selected: true, received: true }), true);
 eq("미선정도 미진행", t.isNotProceeding({ applied: true, rejected: true }), true);
 eq("미선정이어도 리뷰 완료면 미진행 아님", t.isNotProceeding({ rejected: true, reviewed: true }), false);
 eq("미선정은 달력에서 빠짐", Object.keys(t.calendarEvents([{ rejected: true, review_due: "2026-12-01" }])).length, 0);

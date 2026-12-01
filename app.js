@@ -207,6 +207,8 @@ function stageOf(it) {
 // 미선정도 미진행으로 (사용자 요청) — 미선정이어도 리뷰 완료면 "완료"
 const NOT_PROCEEDING = ["refused", "declined", "rejected"];
 const isNotProceeding = (it) => NOT_PROCEEDING.includes(stageOf(it));
+// "진행 중": 선정된 뒤(배송 대기·리뷰 작성 중)만. 신청 전·선정 대기는 "대기" 탭에 (사용자 요청)
+const isInProgress = (it) => ["selected", "received"].includes(stageOf(it));
 const isClosed = (it) => ["done", "rejected", "declined", "refused"].includes(stageOf(it));
 
 // 게시물 체크리스트 [{label, url, done}, ...]
@@ -724,7 +726,7 @@ function sortItems(arr) {
 
 function matchesFilter(it) {
   const stage = stageOf(it);
-  if (filter === "active") return !isClosed(it);
+  if (filter === "active") return isInProgress(it);
   if (filter === "applied") return stage === "planned" || stage === "applied";
   if (filter === "done") {
     // 제안 거절·취소·미선정은 "미진행" 탭에 따로 / "유지 끝난 것만"을 고르면 게시 유지 기간이 지난 것만
@@ -896,7 +898,7 @@ function cardHtml(it) {
 
 // 요약 숫자 3개 (달력 안 "리뷰 마감 · 완료" 아래 작은 상자) — "마감 지남"은 사용자 요청으로 뺌
 function summaryHtml(list) {
-  const active = list.filter((it) => !isClosed(it));
+  const active = list.filter(isInProgress); // "진행 중" 탭과 같은 기준
   const soon = active.filter((it) => {
     const d = daysFromToday(it.review_due);
     return d !== null && d >= 0 && d <= 3;
