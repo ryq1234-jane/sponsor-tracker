@@ -20,7 +20,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
-vm.runInContext(src + "\n;globalThis.__t = { isInProgress, isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
+vm.runInContext(src + "\n;globalThis.__t = { kindOf, isEvent, isInProgress, isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
 const t = ctx.__t;
 
 let fail = 0;
@@ -185,6 +185,14 @@ eq("선정 대기는 진행 중 아님", t.isInProgress({ applied: true }), fals
 eq("신청 전은 진행 중 아님", t.isInProgress({}), false);
 eq("선정되면 진행 중", t.isInProgress({ applied: true, selected: true }), true);
 eq("수령하면 진행 중", t.isInProgress({ applied: true, selected: true, received: true }), true);
+eq("이벤트 당첨 종류", t.kindOf({ apply_types: ["이벤트 당첨"] }), "event");
+eq("유가 협찬 종류", t.kindOf({ apply_types: ["제품 제공", "유가 협찬"] }), "paid");
+eq("이벤트는 수령하면 완료", t.stageOf({ applied: true, selected: true, received: true, apply_types: ["이벤트 당첨"] }), "done");
+eq("이벤트 리뷰 마감은 달력에 안 나옴", Object.keys(t.calendarEvents([{ applied: true, selected: true, review_due: "2026-12-05", apply_types: ["이벤트 당첨"] }])).length, 0);
+eq("이벤트 정산 날짜 = 수령일", t.settleDate({ received: true, received_date: "2026-11-15", apply_types: ["이벤트 당첨"] }), { date: "2026-11-15", guessed: false });
+eq("이벤트 정산 건수", t.settlement([{ applied: true, selected: true, received: true, received_date: "2026-11-15", apply_types: ["이벤트 당첨"] }], 2026).total.eventCount, 1);
+eq("이벤트 카드는 리뷰 없음", /리뷰 없음/.test(t.cardHtml({ id: "e", title: "a", apply_types: ["이벤트 당첨"], posts: [], memos: [] })), true);
+eq("카드 칩 이름 이벤트 당첨", t.applyChipLabel(["이벤트 당첨"]), "이벤트 당첨");
 eq("미선정도 미진행", t.isNotProceeding({ applied: true, rejected: true }), true);
 eq("미선정이어도 리뷰 완료면 미진행 아님", t.isNotProceeding({ rejected: true, reviewed: true }), false);
 eq("미선정은 달력에서 빠짐", Object.keys(t.calendarEvents([{ rejected: true, review_due: "2026-12-01" }])).length, 0);
@@ -264,7 +272,7 @@ const sl = [
 const st = t.settlement(sl, 2026);
 eq("달별로 나눔 (최근 달 위)", st.rows.map((r) => r.month), [11, 10]);
 eq("11월 합계·입금", [st.rows[0].amount, st.rows[0].deposited, st.rows[0].paidCount, st.rows[0].productCount], [500000, 300000, 2, 1]);
-eq("한 해 합계 (다른 해 제외)", st.total, { amount: 600000, deposited: 300000, paidCount: 3, productCount: 1 });
+eq("한 해 합계 (다른 해 제외)", st.total, { amount: 600000, deposited: 300000, paidCount: 3, productCount: 1, eventCount: 0 });
 eq("리뷰 전 유가 협찬 = 정산 예정 (선정된 것만)", st.upcoming, { count: 1, amount: 50000 });
 eq("추정한 예전 기록 수", st.guessed, 1);
 const sh = t.settleHtml(sl, 2026);

@@ -196,6 +196,7 @@ function stageOf(it) {
   if (it.refused) return "refused";
   if (it.declined) return "declined";
   if (it.reviewed) return "done";
+  if (it.received && isEvent(it)) return "done"; // 이벤트 당첨은 리뷰가 없어서 수령하면 끝
   if (it.rejected) return "rejected";
   if (it.received) return "received";
   if (it.selected) return "selected";
@@ -225,12 +226,23 @@ const postLabel = (p, i) => p.label || `게시물 ${i + 1}`;
 function applyChipLabel(types) {
   // 유가 협찬이면 제품은 당연히 따라오므로 "유가 협찬"만 표시 (사용자 요청)
   if (types.includes(PAID_TYPE)) return PAID_TYPE;
+  if (types.includes(EVENT_TYPE)) return EVENT_TYPE;
   if (types.length) return types[0];
   return "협찬";
 }
 
-const APPLY_TYPES = ["제품 제공", "유가 협찬"];
+const APPLY_TYPES = ["제품 제공", "유가 협찬", "이벤트 당첨"];
 const PAID_TYPE = "유가 협찬"; // 이 종류에만 금액(원) 입력칸
+const EVENT_TYPE = "이벤트 당첨"; // 리뷰를 안 써도 되는 단순 이벤트 (수령하면 바로 완료)
+
+// 정산·완료 탭에서 나누는 종류: "event" 이벤트 당첨 / "paid" 유가 협찬 / "product" 제품 제공
+function kindOf(it) {
+  const types = getApplyTypes(it);
+  if (types.includes(EVENT_TYPE)) return "event";
+  if (types.includes(PAID_TYPE)) return "paid";
+  return "product";
+}
+const isEvent = (it) => kindOf(it) === "event";
 
 // 협찬 경로: 내가 신청한 건지, 업체에서 제안받은 건지 (DB에는 영어 값으로 저장)
 const ORIGINS = { applied: "직접 신청", offered: "제안 받음" };
@@ -732,6 +744,7 @@ function matchesFilter(it) {
     // 제안 거절·취소·미선정은 "미진행" 탭에 따로 / "게시 유지 종료"를 고르면 게시 유지 기간이 지난 것만
     // "삭제 전": 유지 기간이 끝났는데 아직 게시물을 안 지운 것
     if (!isClosed(it) || isNotProceeding(it)) return false;
+    if (kindFilter !== "all" && kindOf(it) !== kindFilter) return false; // 종류별 보기
     if (keepFilter === "over") return isKeepOver(it);
     if (keepFilter === "todelete") return isKeepOver(it) && !it.taken_down;
     return true;
@@ -746,6 +759,8 @@ let npFilter = "all";
 
 // ----- "완료"의 게시 유지 모아 보기: "all" 전체 / "over" 유지 기간 끝난 것만 -----
 let keepFilter = "all";
+// "완료"의 종류별 보기: "all" / "product" 제품 제공 / "paid" 유가 협찬 / "event" 이벤트 당첨
+let kindFilter = "all";
 
 // ----- "전체"의 기간별 조회 (리뷰 마감일 기준) -----
 let periodFrom = ""; // "2026-11-01" 처럼, 비어 있으면 제한 없음
@@ -771,7 +786,7 @@ function monthRange(offset = 0, base = new Date()) {
 
 // 리뷰 마감 D-day 표시
 function dueBadge(it) {
-  if (!it.review_due || isClosed(it)) return "";
+  if (!it.review_due || isClosed(it) || isEvent(it)) return "";
   const d = daysFromToday(it.review_due);
   let cls = "";
   let text;
@@ -800,6 +815,7 @@ function cardHtml(it) {
   // 유가 협찬을 체크했으면 협찬 버튼·펼친 목록을 분홍으로
   // 협찬 칩은 늘 켜진 상태 (제안 거절만 회색) — "협찬" 체크를 없앴기 때문
   const applyOn = stage !== "refused";
+  const event = isEvent(it);
   const paidCls = applyOn && applied.includes(PAID_TYPE) ? " paid" : "";
   const applyList = `
     <ul class="post-list apply-list ${applyOn ? "on" : ""}${paidCls}" id="apply-${it.id}" ${applyOpen ? "" : "hidden"}>
@@ -866,12 +882,12 @@ function cardHtml(it) {
       <h3 class="card-title">${esc(it.title)}</h3>
       ${it.offer ? `<p class="offer"><b>↳</b> ${esc(it.offer)}</p>` : ""}
 
-      ${received || it.review_due || it.review_days || keepText(it) ? `
+      ${received || (!event && (it.review_due || it.review_days || keepText(it))) ? `
       <dl class="meta">
         ${received ? `<div><dt>수령</dt><dd>${received}</dd></div>` : ""}
-        ${it.review_due ? `<div><dt>리뷰 마감</dt><dd>${formatDate(it.review_due)}</dd></div>` : ""}
-        ${!it.review_due && it.review_days ? `<div><dt>리뷰</dt><dd>수령 후 ${it.review_days}일 이내</dd></div>` : ""}
-        ${keepText(it) ? `<div class="keep ${keepText(it).over ? "is-over" : ""} ${keepText(it).removed ? "is-removed" : ""}"><dt>게시 유지</dt><dd>${keepText(it).text}</dd></div>` : ""}
+        ${it.review_due && !event ? `<div><dt>리뷰 마감</dt><dd>${formatDate(it.review_due)}</dd></div>` : ""}
+        ${!it.review_due && it.review_days && !event ? `<div><dt>리뷰</dt><dd>수령 후 ${it.review_days}일 이내</dd></div>` : ""}
+        ${keepText(it) && !event ? `<div class="keep ${keepText(it).over ? "is-over" : ""} ${keepText(it).removed ? "is-removed" : ""}"><dt>게시 유지</dt><dd>${keepText(it).text}</dd></div>` : ""}
       </dl>` : ""}
 
       <div class="checks-row">
@@ -880,11 +896,12 @@ function cardHtml(it) {
         ${step("selected", "선정")}
         ${step("received", "수령")}
         <!-- 리뷰: 왼쪽 동그라미 없이, 다 끝나면 "리뷰 ✓", 아니면 "리뷰 1/3" -->
+        ${event ? `<span class="chip no-review">리뷰 없음</span>` : `
         <button type="button" class="chip review-chip posts-chip ${it.reviewed ? "on" : ""}"
-          data-list-toggle="posts-${it.id}" aria-expanded="${postsOpen}" aria-controls="posts-${it.id}">리뷰 ${it.reviewed || postsDone === posts.length ? "✓" : `${postsDone}/${posts.length}`}</button>
+          data-list-toggle="posts-${it.id}" aria-expanded="${postsOpen}" aria-controls="posts-${it.id}">리뷰 ${it.reviewed || postsDone === posts.length ? "✓" : `${postsDone}/${posts.length}`}</button>`}
         <!-- 펼친 목록은 같은 칸 바로 아래에 같은 너비로 (협찬: 1번째 칸, 리뷰: 4번째 칸) -->
         ${applyList}
-        ${postList}
+        ${event ? "" : postList}
       </div>
 
       ${memoBox}
@@ -932,7 +949,7 @@ function calendarEvents(list) {
   const map = {};
   list.forEach((it) => {
     if (isNotProceeding(it)) return; // 미진행은 달력에서 뺌
-    if (it.review_due) (map[it.review_due] ||= []).push({ item: it, kind: "due" });
+    if (it.review_due && !isEvent(it)) (map[it.review_due] ||= []).push({ item: it, kind: "due" });
     const keepEnd = keepUntil(it);
     if (keepEnd) (map[keepEnd] ||= []).push({ item: it, kind: "keep" });
   });
@@ -1126,17 +1143,22 @@ function render() {
   });
 
   keepBar.hidden = filter !== "done";
+  const doneList = items.filter((it) => isClosed(it) && !isNotProceeding(it));
+  keepBar.querySelectorAll("[data-kind]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.kind === kindFilter);
+    b.querySelector("small").textContent = b.dataset.kind === "all" ? doneList.length : doneList.filter((it) => kindOf(it) === b.dataset.kind).length;
+  });
   keepBar.querySelectorAll("[data-keep]").forEach((b) => b.classList.toggle("on", b.dataset.keep === keepFilter));
-  const overList = items.filter((it) => isClosed(it) && !isNotProceeding(it) && isKeepOver(it));
+  const overList = doneList.filter((it) => (kindFilter === "all" || kindOf(it) === kindFilter) && isKeepOver(it));
   const toDelete = overList.filter((it) => !it.taken_down).length;
   $("keepCount").textContent = `유지 끝 ${overList.length}건 · 삭제 전 ${toDelete}건`;
-  const keepOn = filter === "done" && keepFilter !== "all";
+  const keepOn = filter === "done" && (keepFilter !== "all" || kindFilter !== "all");
 
   emptyMessage.hidden = shown.length > 0;
   emptyMessage.textContent = periodOn && items.length
     ? "이 기간에 리뷰 마감인 협찬이 없어요."
     : keepOn && items.length
-    ? (keepFilter === "todelete" ? "지워야 할 게시물이 없어요. 모두 삭제했어요 ✓" : "게시 유지 기간이 끝난 협찬이 없어요.")
+    ? (keepFilter === "todelete" ? "지워야 할 게시물이 없어요. 모두 삭제했어요 ✓" : keepFilter === "over" ? "게시 유지 기간이 끝난 협찬이 없어요." : "이 종류로 완료한 협찬이 없어요.")
     : items.length && filter === "declined" && npFilter !== "all"
     ? `${STAGES[npFilter].label}인 협찬이 없어요.`
     : items.length && filter === "declined"
@@ -1249,6 +1271,11 @@ npBar.addEventListener("click", (e) => {
 
 const keepBar = $("keepBar");
 keepBar.addEventListener("click", (e) => {
+  const kindBtn = e.target.closest("[data-kind]");
+  if (kindBtn) {
+    kindFilter = kindBtn.dataset.kind;
+    return render();
+  }
   const kind = e.target.closest("[data-keep]")?.dataset.keep;
   if (!kind) return;
   keepFilter = kind;
@@ -1280,6 +1307,13 @@ periodBar.addEventListener("click", (e) => {
 // ----- 월별 정산 (리뷰를 완료한 달 기준) -----
 // 리뷰 완료일이 없는 예전 기록은 리뷰 마감일 → 마지막 수정일 순으로 대신 씀 (guessed)
 function settleDate(it) {
+  // 이벤트 당첨: 수령한 날 기준
+  if (isEvent(it)) {
+    if (!it.received || isNotProceeding(it)) return null;
+    if (it.received_date) return { date: it.received_date, guessed: false };
+    const d = (it.updated_at || it.created_at || "").slice(0, 10);
+    return d ? { date: d, guessed: true } : null;
+  }
   if (!it.reviewed || it.rejected) return null;
   if (it.reviewed_date) return { date: it.reviewed_date, guessed: false };
   const date = it.review_due || (it.updated_at || it.created_at || "").slice(0, 10);
@@ -1289,12 +1323,13 @@ function settleDate(it) {
 // 한 해의 달별 합계 + 아직 리뷰 전인 유가 협찬(정산 예정)
 function settlement(list, year) {
   const months = {};
-  const total = { amount: 0, deposited: 0, paidCount: 0, productCount: 0 };
+  const total = { amount: 0, deposited: 0, paidCount: 0, productCount: 0, eventCount: 0 };
   const upcoming = { count: 0, amount: 0 };
   let guessed = 0;
 
   list.forEach((it) => {
-    const paid = getApplyTypes(it).includes(PAID_TYPE);
+    const kind = kindOf(it);
+    const paid = kind === "paid";
     const amount = paid ? Number(it.paid_amount) || 0 : 0;
     const s = settleDate(it);
     if (!s) {
@@ -1307,15 +1342,17 @@ function settlement(list, year) {
     }
     if (!s.date.startsWith(`${year}-`)) return;
     const month = Number(s.date.slice(5, 7));
-    const row = (months[month] ||= { month, amount: 0, deposited: 0, paidCount: 0, productCount: 0, entries: [] });
+    const row = (months[month] ||= { month, amount: 0, deposited: 0, paidCount: 0, productCount: 0, eventCount: 0, entries: [] });
     if (paid) {
       row.paidCount++;
       row.amount += amount;
       if (it.deposited) row.deposited += amount;
+    } else if (kind === "event") {
+      row.eventCount++;
     } else {
       row.productCount++;
     }
-    row.entries.push({ it, paid, amount, date: s.date, guessed: s.guessed });
+    row.entries.push({ it, paid, kind, amount, date: s.date, guessed: s.guessed });
     if (s.guessed) guessed++;
   });
 
@@ -1326,6 +1363,7 @@ function settlement(list, year) {
     total.deposited += r.deposited;
     total.paidCount += r.paidCount;
     total.productCount += r.productCount;
+    total.eventCount += r.eventCount;
   });
   return { rows, total, upcoming, guessed };
 }
@@ -1340,7 +1378,7 @@ function settleHtml(list, year) {
   const monthsHtml = rows.map((r) => {
     const key = `${year}-${r.month}`;
     const left = r.amount - r.deposited;
-    const counts = [r.productCount && `제품 ${r.productCount}건`, r.paidCount && `유가 ${r.paidCount}건`].filter(Boolean).join(" · ");
+    const counts = [r.productCount && `제품 ${r.productCount}건`, r.paidCount && `유가 ${r.paidCount}건`, r.eventCount && `이벤트 ${r.eventCount}건`].filter(Boolean).map((c) => `<span class="nowrap">${c}</span>`).join(" · ");
     return `
       <details class="settle-month" data-settle-month="${key}" ${openSettleMonths.has(key) ? "open" : ""}>
         <summary>
@@ -1359,7 +1397,7 @@ function settleHtml(list, year) {
                 <span class="settle-title">${esc(e.it.title)}</span>
                 <span class="settle-pay">${e.paid
                   ? `${e.amount ? won(e.amount) : "금액 미입력"} <em class="deposit-tag ${e.it.deposited ? "is-done" : ""}">${e.it.deposited ? "입금 완료" : "입금 전"}</em>`
-                  : "제품 제공"}</span>
+                  : e.kind === "event" ? EVENT_TYPE : "제품 제공"}</span>
               </button>
             </li>`).join("")}
         </ul>
@@ -1372,14 +1410,14 @@ function settleHtml(list, year) {
       <b>${year}년</b>
       <button type="button" class="icon-btn" data-settle-year="1" aria-label="다음 해">›</button>
     </div>
-    <p class="settle-note">리뷰를 완료한 달 기준이에요. 달을 누르면 협찬 목록이 보여요.</p>
+    <p class="settle-note">리뷰를 완료한 달 기준이에요(이벤트 당첨은 수령한 달). 달을 누르면 협찬 목록이 보여요.</p>
 
     <div class="settle-total">
       <div class="stat"><b>${formatWon(total.amount)}</b><span>유가 협찬 합계(원)</span></div>
       <div class="stat"><b>${formatWon(total.deposited)}</b><span>입금 완료(원)</span></div>
       <div class="stat ${total.amount - total.deposited > 0 ? "stat-left" : ""}"><b>${formatWon(total.amount - total.deposited)}</b><span>입금 전(원)</span></div>
     </div>
-    <p class="settle-sub">제품 제공 ${total.productCount}건 · 유가 협찬 ${total.paidCount}건</p>
+    <p class="settle-sub">제품 제공 ${total.productCount}건 · 유가 협찬 ${total.paidCount}건 · 이벤트 당첨 ${total.eventCount}건</p>
 
     ${upcoming.count ? `<p class="settle-upcoming">리뷰 전 유가 협찬 ${upcoming.count}건 · ${won(upcoming.amount)} <small>(리뷰를 마치면 그 달에 들어가요)</small></p>` : ""}
 
@@ -1551,7 +1589,21 @@ applyTypesBox.addEventListener("change", (e) => {
   if (e.target.dataset.applyType !== undefined && e.target.checked) checkApplied();
   // 유가 협찬을 해제하면 입금 완료도 해제
   if (e.target.dataset.applyType === PAID_TYPE && !e.target.checked) depositedInput.checked = false;
+  // 이벤트 당첨은 다른 종류와 같이 고를 수 없음 (하나만)
+  if (e.target.checked && e.target.dataset.applyType === EVENT_TYPE) {
+    applyTypeInputs().forEach((cb) => { if (cb !== e.target) cb.checked = false; });
+    depositedInput.checked = false;
+  } else if (e.target.checked && e.target.dataset.applyType) {
+    applyTypeInputs().find((cb) => cb.dataset.applyType === EVENT_TYPE).checked = false;
+  }
+  syncEventForm();
 });
+
+// 이벤트 당첨이면 리뷰·게시 유지·금액 칸을 숨김
+function syncEventForm() {
+  const ev = applyTypeInputs().some((cb) => cb.dataset.applyType === EVENT_TYPE && cb.checked);
+  editForm.classList.toggle("is-event", ev);
+}
 
 // 입금 완료를 체크하면 유가 협찬·협찬도 자동 체크
 depositedInput.addEventListener("change", () => {
@@ -1594,6 +1646,7 @@ function openEditor(item = null) {
   paidAmount.value = item?.paid_amount ? formatWon(item.paid_amount) : "";
   depositedInput.checked = !!item?.deposited;
   originInputs().forEach((r) => (r.checked = r.value === item?.origin));
+  syncEventForm();
   keepNone.checked = item?.keep_months === 0;
   $("takenDown").checked = !!item?.taken_down;
   updateKeepUntil();

@@ -1879,8 +1879,51 @@ dialog::backdrop {
   }
 }
 
+/* 완료 탭: 종류 줄 + 게시 유지 줄 (두 줄) */
+.keep-bar {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.keep-bar .period-label {
+  min-width: 52px;
+}
+
+/* 이벤트 당첨: 수정 창에서 리뷰·게시 유지·금액 칸 숨김 */
+#editForm.is-event .review-only,
+#editForm:not(.is-event) .event-only {
+  display: none;
+}
+
+/* 카드: 이벤트 당첨은 리뷰 칸 대신 "리뷰 없음" (누를 수 없음, 동그라미 없이) */
+.chip.no-review {
+  color: var(--muted);
+  text-align: center;
+  cursor: default;
+}
+
+.chip.no-review::before {
+  content: none;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  /* 휴대폰: 완료 탭 분류 줄은 이름표("종류", "게시 유지") 없이 버튼만 한 줄에 */
+  .keep-bar .period-label {
+    display: none;
+  }
+
+  .keep-bar .period-quick button {
+    padding: 5px 8px;
+  }
+}
+
 /* 미진행 분류 버튼 옆 건수 */
-.np-bar small {
+.np-bar small,
+.keep-bar small {
   margin-left: 2px;
   font-size: 0.75rem;
   font-weight: 700;

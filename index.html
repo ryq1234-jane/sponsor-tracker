@@ -190,6 +190,13 @@
         <!-- "완료"에서만: 게시 유지 기간이 끝난 것만 모아 보기 -->
         <div class="period-bar keep-bar" id="keepBar" hidden>
           <div class="period-quick">
+            <span class="period-label">종류</span>
+            <button type="button" data-kind="all">전체 <small></small></button>
+            <button type="button" data-kind="product">제품 제공 <small></small></button>
+            <button type="button" data-kind="paid">유가 협찬 <small></small></button>
+            <button type="button" data-kind="event">이벤트 당첨 <small></small></button>
+          </div>
+          <div class="period-quick">
             <span class="period-label">게시 유지</span>
             <button type="button" data-keep="all">전체</button>
             <button type="button" data-keep="over">게시 유지 종료</button>
@@ -279,7 +286,7 @@
             <span class="row-label">종류</span>
             <div id="applyTypes" class="pill-row"></div> <!-- script에서 채움 -->
           </div>
-          <div class="form-row">
+          <div class="form-row review-only">
             <span class="row-label">금액</span>
             <span class="amount-input">
               <input type="text" id="paidAmount" inputmode="numeric" autocomplete="off" placeholder="유가 협찬 금액" aria-label="유가 협찬 금액 (원)">
@@ -297,36 +304,37 @@
               <span>수령일</span>
               <input type="date" name="received_date">
             </label>
-            <label class="field">
+            <label class="field review-only">
               <span>수령 후 며칠 이내 리뷰</span>
               <input type="number" name="review_days" min="1" max="90" inputmode="numeric" placeholder="예: 7">
             </label>
-            <label class="field">
+            <label class="field review-only">
               <span>리뷰 마감일</span>
               <input type="date" name="review_due">
             </label>
-            <label class="field">
+            <label class="field review-only">
               <span>리뷰 완료일</span>
               <input type="date" name="reviewed_date">
             </label>
-            <label class="field">
+            <label class="field review-only">
               <span>게시 유지 기간 (개월)</span>
               <input type="number" name="keep_months" min="1" max="60" inputmode="numeric" placeholder="예: 3">
             </label>
-            <label class="field">
+            <label class="field review-only">
               <span>유지 종료일</span>
               <input type="text" id="keepUntil" readonly tabindex="-1" placeholder="개월을 입력하세요">
             </label>
           </div>
-          <div class="pill-row keep-none-row">
+          <div class="pill-row keep-none-row review-only">
             <label class="pill"><input type="checkbox" id="keepNone"> 게시 유지 기간 없음</label>
             <label class="pill"><input type="checkbox" id="takenDown"> 게시물 삭제 완료</label>
           </div>
-          <p class="hint sec-hint">마감일은 수령일과 "며칠 이내"로 자동 계산돼요(직접 입력도 가능). 완료일은 게시물을 모두 체크하면 오늘로 들어가고, 월별 정산의 기준이 돼요. 유지 종료일은 완료일 + 유지 기간으로 자동 계산돼요.</p>
+          <p class="hint sec-hint event-only">이벤트 당첨은 리뷰가 없어서 "택배 수령"을 체크하면 바로 완료돼요. 월별 정산에는 수령일의 달로 들어가요.</p>
+          <p class="hint sec-hint review-only">마감일은 수령일과 "며칠 이내"로 자동 계산돼요(직접 입력도 가능). 완료일은 게시물을 모두 체크하면 오늘로 들어가고, 월별 정산의 기준이 돼요. 유지 종료일은 완료일 + 유지 기간으로 자동 계산돼요.</p>
         </section>
 
         <!-- 5. 리뷰 게시물 체크리스트 (제목은 누를 수 없음 — 리뷰 완료는 게시물이 모두 체크되면 자동) -->
-        <section class="form-sec">
+        <section class="form-sec review-only">
           <input type="checkbox" name="reviewed" hidden>
           <div class="sec-head">
             <h3 class="sec-title">리뷰 게시물 <small id="reviewProgress"></small></h3>
