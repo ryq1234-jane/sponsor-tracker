@@ -729,7 +729,7 @@ function matchesFilter(it) {
   if (filter === "active") return isInProgress(it);
   if (filter === "applied") return stage === "planned" || stage === "applied";
   if (filter === "done") {
-    // 제안 거절·취소·미선정은 "미진행" 탭에 따로 / "유지 끝난 것만"을 고르면 게시 유지 기간이 지난 것만
+    // 제안 거절·취소·미선정은 "미진행" 탭에 따로 / "게시 유지 종료"를 고르면 게시 유지 기간이 지난 것만
     // "삭제 전": 유지 기간이 끝났는데 아직 게시물을 안 지운 것
     if (!isClosed(it) || isNotProceeding(it)) return false;
     if (keepFilter === "over") return isKeepOver(it);
