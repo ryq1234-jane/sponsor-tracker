@@ -382,6 +382,9 @@ button {
 .card.stage-declined,
 .card.stage-refused { opacity: 0.65; }
 
+/* 미선정 태그도 취소·제안 거절과 같은 회색 (미진행) */
+.stage-rejected .stage { color: #686D76; background: #EEF0F2; }
+
 .card-top {
   display: flex;
   align-items: center;
@@ -1874,6 +1877,17 @@ dialog::backdrop {
   .keep-bar .period-count {
     flex-basis: 100%;
   }
+}
+
+/* 미진행 분류 버튼 옆 건수 */
+.np-bar small {
+  margin-left: 2px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.np-bar .period-quick {
+  flex-wrap: wrap;
 }
 
 .keep-bar .period-label {

@@ -204,7 +204,9 @@ function stageOf(it) {
 }
 
 // "미진행": 취소 또는 제안 거절 (따로 "미진행" 탭에 모음)
-const isNotProceeding = (it) => !!(it.declined || it.refused);
+// 미선정도 미진행으로 (사용자 요청) — 미선정이어도 리뷰 완료면 "완료"
+const NOT_PROCEEDING = ["refused", "declined", "rejected"];
+const isNotProceeding = (it) => NOT_PROCEEDING.includes(stageOf(it));
 const isClosed = (it) => ["done", "rejected", "declined", "refused"].includes(stageOf(it));
 
 // 게시물 체크리스트 [{label, url, done}, ...]
@@ -725,16 +727,20 @@ function matchesFilter(it) {
   if (filter === "active") return !isClosed(it);
   if (filter === "applied") return stage === "planned" || stage === "applied";
   if (filter === "done") {
-    // 취소·제안 거절은 "미진행" 탭에 따로 / "유지 끝난 것만"을 고르면 게시 유지 기간이 지난 것만
+    // 제안 거절·취소·미선정은 "미진행" 탭에 따로 / "유지 끝난 것만"을 고르면 게시 유지 기간이 지난 것만
     // "삭제 전": 유지 기간이 끝났는데 아직 게시물을 안 지운 것
     if (!isClosed(it) || isNotProceeding(it)) return false;
     if (keepFilter === "over") return isKeepOver(it);
     if (keepFilter === "todelete") return isKeepOver(it) && !it.taken_down;
     return true;
   }
-  if (filter === "declined") return isNotProceeding(it);
+  // "미진행": 위 분류 버튼으로 제안 거절 / 취소 / 미선정만 따로 볼 수 있음
+  if (filter === "declined") return isNotProceeding(it) && (npFilter === "all" || stageOf(it) === npFilter);
   return inPeriod(it, periodFrom, periodTo); // "전체": 기간을 고르면 그 사이 리뷰 마감만
 }
+
+// ----- "미진행" 분류: "all" 전체 / "refused" 제안 거절 / "declined" 취소 / "rejected" 미선정 -----
+let npFilter = "all";
 
 // ----- "완료"의 게시 유지 모아 보기: "all" 전체 / "over" 유지 기간 끝난 것만 -----
 let keepFilter = "all";
@@ -1107,6 +1113,14 @@ function render() {
   periodCount.textContent = periodOn ? `${shown.length}건` : "";
 
   // "완료"에서만 게시 유지 모아 보기 줄 보이기
+  // "미진행"에서만 분류 버튼 줄 보이기 (버튼마다 건수)
+  npBar.hidden = filter !== "declined";
+  npBar.querySelectorAll("[data-np]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.np === npFilter);
+    const n = b.dataset.np === "all" ? items.filter(isNotProceeding).length : items.filter((it) => stageOf(it) === b.dataset.np).length;
+    b.querySelector("small").textContent = n;
+  });
+
   keepBar.hidden = filter !== "done";
   keepBar.querySelectorAll("[data-keep]").forEach((b) => b.classList.toggle("on", b.dataset.keep === keepFilter));
   const overList = items.filter((it) => isClosed(it) && !isNotProceeding(it) && isKeepOver(it));
@@ -1119,8 +1133,10 @@ function render() {
     ? "이 기간에 리뷰 마감인 협찬이 없어요."
     : keepOn && items.length
     ? (keepFilter === "todelete" ? "지워야 할 게시물이 없어요. 모두 삭제했어요 ✓" : "게시 유지 기간이 끝난 협찬이 없어요.")
+    : items.length && filter === "declined" && npFilter !== "all"
+    ? `${STAGES[npFilter].label}인 협찬이 없어요.`
     : items.length && filter === "declined"
-    ? "미진행 협찬이 없어요. 수정 창에서 \"취소\"나 \"제안 거절\"을 체크하면 여기에 모여요."
+    ? "미진행 협찬이 없어요. 수정 창에서 \"제안 거절\", \"취소\", \"미선정\"을 체크하면 여기에 모여요."
     : items.length
     ? "이 목록에는 아직 항목이 없어요."
     : "아직 등록한 협찬이 없어요. 오른쪽 위 \"+ 새 협찬\"으로 추가해 보세요.";
@@ -1217,6 +1233,14 @@ filterButtons.forEach((btn) => {
     filterButtons.forEach((b) => b.classList.toggle("active", b === btn));
     render();
   });
+});
+
+const npBar = $("npBar");
+npBar.addEventListener("click", (e) => {
+  const kind = e.target.closest("[data-np]")?.dataset.np;
+  if (!kind) return;
+  npFilter = kind;
+  render();
 });
 
 const keepBar = $("keepBar");

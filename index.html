@@ -177,6 +177,16 @@
           </div>
         </div>
 
+        <!-- "미진행"에서만: 제안 거절 / 취소 / 미선정 따로 보기 -->
+        <div class="period-bar np-bar" id="npBar" hidden>
+          <div class="period-quick">
+            <button type="button" data-np="all">전체 <small></small></button>
+            <button type="button" data-np="refused">제안 거절 <small></small></button>
+            <button type="button" data-np="declined">취소 <small></small></button>
+            <button type="button" data-np="rejected">미선정 <small></small></button>
+          </div>
+        </div>
+
         <!-- "완료"에서만: 게시 유지 기간이 끝난 것만 모아 보기 -->
         <div class="period-bar keep-bar" id="keepBar" hidden>
           <div class="period-quick">
