@@ -199,8 +199,8 @@ function stageOf(it) {
   if (it.rejected) return "rejected";
   if (it.received) return "received";
   if (it.selected) return "selected";
-  if (it.applied) return "applied";
-  return "planned";
+  // "협찬" 체크는 없앰 (등록한 건 모두 협찬이라서, 사용자 요청) → 선정 전이면 모두 "선정 대기"
+  return "applied";
 }
 
 // "미진행": 취소 또는 제안 거절 (따로 "미진행" 탭에 모음)
@@ -798,9 +798,11 @@ function cardHtml(it) {
   const applyOpen = expandedLists.has(`apply-${it.id}`);
   const applied = getApplyTypes(it);
   // 유가 협찬을 체크했으면 협찬 버튼·펼친 목록을 분홍으로
-  const paidCls = it.applied && applied.includes(PAID_TYPE) ? " paid" : "";
+  // 협찬 칩은 늘 켜진 상태 (제안 거절만 회색) — "협찬" 체크를 없앴기 때문
+  const applyOn = stage !== "refused";
+  const paidCls = applyOn && applied.includes(PAID_TYPE) ? " paid" : "";
   const applyList = `
-    <ul class="post-list apply-list ${it.applied ? "on" : ""}${paidCls}" id="apply-${it.id}" ${applyOpen ? "" : "hidden"}>
+    <ul class="post-list apply-list ${applyOn ? "on" : ""}${paidCls}" id="apply-${it.id}" ${applyOpen ? "" : "hidden"}>
       ${APPLY_TYPES.map((type) => `
         <li class="${applied.includes(type) ? "done" : ""}">
           <span class="post-mark" aria-label="${applied.includes(type) ? "신청함" : "신청 안 함"}"></span>
@@ -873,7 +875,7 @@ function cardHtml(it) {
       </dl>` : ""}
 
       <div class="checks-row">
-        <button type="button" class="chip review-chip ${it.applied ? "on" : ""}${paidCls}"
+        <button type="button" class="chip review-chip ${applyOn ? "on" : ""}${paidCls}"
           data-list-toggle="apply-${it.id}" aria-expanded="${applyOpen}" aria-controls="apply-${it.id}">${applyChipLabel(applied)}</button>
         ${step("selected", "선정")}
         ${step("received", "수령")}
@@ -1586,7 +1588,7 @@ function openEditor(item = null) {
   TEXT_FIELDS.forEach((f) => (editForm.elements[f].value = item?.[f] ?? ""));
   dueEditedByHand = !!item?.review_due && item.review_due !== calcDue(item.received_date, item.review_days);
   CHECK_FIELDS.forEach((f) => (editForm.elements[f].checked = !!item?.[f]));
-  if (!item) editForm.elements.applied.checked = true; // 새로 추가할 땐 보통 신청한 상태
+  editForm.elements.applied.checked = true; // "협찬" 체크는 화면에서 없앰: 항상 체크된 상태
   const types = getApplyTypes(item);
   applyTypeInputs().forEach((cb) => (cb.checked = types.includes(cb.dataset.applyType)));
   paidAmount.value = item?.paid_amount ? formatWon(item.paid_amount) : "";
@@ -1674,6 +1676,7 @@ editForm.addEventListener("submit", async (e) => {
   if (keepNone.checked) payload.keep_months = 0; // 0 = 유지 기간 없음
   payload.taken_down = $("takenDown").checked; // 유지 기간이 끝나서 게시물을 지웠는지
   CHECK_FIELDS.forEach((f) => (payload[f] = editForm.elements[f].checked));
+  payload.applied = true; // 등록한 건 모두 협찬
   payload.apply_types = applyTypeInputs().filter((cb) => cb.checked).map((cb) => cb.dataset.applyType);
   payload.origin = originInputs().find((r) => r.checked)?.value ?? null;
   // 금액은 "유가 협찬"을 체크했을 때만 저장
