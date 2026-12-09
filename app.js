@@ -736,6 +736,13 @@ function sortItems(arr) {
   });
 }
 
+// "완료" 탭 정렬: 최근에 끝난 것부터 (리뷰 완료일, 이벤트 당첨은 수령일 — 월별 정산과 같은 날짜)
+// 같은 날이면 최근 추가 순, 날짜를 알 수 없으면 맨 뒤
+function sortDone(arr) {
+  const doneDate = (it) => settleDate(it)?.date || "";
+  return [...arr].sort((a, b) => doneDate(b).localeCompare(doneDate(a)) || b.created_at.localeCompare(a.created_at));
+}
+
 function matchesFilter(it) {
   const stage = stageOf(it);
   if (filter === "active") return isInProgress(it);
@@ -1123,7 +1130,7 @@ function render() {
   renderCalendars();
   if (settleDialog?.open) renderSettle();
 
-  const shown = sortItems(items.filter(matchesFilter));
+  const shown = (filter === "done" ? sortDone : sortItems)(items.filter(matchesFilter));
   list.innerHTML = shown.map(cardHtml).join("");
   restoreMemoSlides();
   updateMemoToggles();

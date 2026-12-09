@@ -20,7 +20,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
-vm.runInContext(src + "\n;globalThis.__t = { kindOf, isEvent, isInProgress, isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
+vm.runInContext(src + "\n;globalThis.__t = { sortDone, kindOf, isEvent, isInProgress, isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
 const t = ctx.__t;
 
 let fail = 0;
@@ -185,6 +185,13 @@ eq("선정 대기는 진행 중 아님", t.isInProgress({ applied: true }), fals
 eq("신청 전은 진행 중 아님", t.isInProgress({}), false);
 eq("선정되면 진행 중", t.isInProgress({ applied: true, selected: true }), true);
 eq("수령하면 진행 중", t.isInProgress({ applied: true, selected: true, received: true }), true);
+eq("완료 탭: 최근 완료순 (이벤트는 수령일, 완료일 없으면 마감일)", t.sortDone([
+  { title: "10월 리뷰", reviewed: true, reviewed_date: "2026-10-01", review_due: "2026-12-30", created_at: "2026-09-01" },
+  { title: "11/20 리뷰", reviewed: true, reviewed_date: "2026-11-20", created_at: "2026-09-02" },
+  { title: "완료일 없음", reviewed: true, review_due: "2026-11-05", created_at: "2026-09-03" },
+  { title: "11/15 이벤트", received: true, received_date: "2026-11-15", apply_types: ["이벤트 당첨"], created_at: "2026-09-04" },
+  { title: "11/20 나중 추가", reviewed: true, reviewed_date: "2026-11-20", created_at: "2026-09-05" },
+]).map((i) => i.title), ["11/20 나중 추가", "11/20 리뷰", "11/15 이벤트", "완료일 없음", "10월 리뷰"]);
 eq("이벤트 당첨 종류", t.kindOf({ apply_types: ["이벤트 당첨"] }), "event");
 eq("유가 협찬 종류", t.kindOf({ apply_types: ["제품 제공", "유가 협찬"] }), "paid");
 eq("이벤트는 수령하면 완료", t.stageOf({ applied: true, selected: true, received: true, apply_types: ["이벤트 당첨"] }), "done");
