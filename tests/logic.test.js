@@ -20,7 +20,7 @@ const ctx = {
 };
 vm.createContext(ctx);
 const src = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
-vm.runInContext(src + "\n;globalThis.__t = { sortRecent, sortDone, kindOf, isEvent, isInProgress, isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
+vm.runInContext(src + "\n;globalThis.__t = { pagerHtml, sortRecent, sortDone, kindOf, isEvent, isInProgress, isNotProceeding, isKeepOver, addMonths, keepUntil, keepText, cascade, calcDue, addDays, daysFromToday, todayStr, sortItems, stageOf, cardHtml, esc, getPosts, getMemos, getApplyTypes, parseWon, formatWon, expandedMemos, expandedLists, calendarEvents, calendarHtml, eventClass, isRedDay, applyChipLabel, inPeriod, monthRange, settleDate, settlement, settleHtml, authScreenFromHash, friendlyError, avatarHtml, checkAvatarFile, profileBannerHtml, memoIndex, linkify };", ctx);
 const t = ctx.__t;
 
 let fail = 0;
@@ -197,6 +197,13 @@ eq("미진행 탭: 최근 등록순 (마감일 상관없이)", t.sortRecent([
   { title: "최근", created_at: "2026-11-20" },
   { title: "중간", review_due: "2026-11-01", created_at: "2026-11-01" },
 ]).map((i) => i.title), ["최근", "중간", "예전"]);
+const pagesOf = (total, cur) => [...t.pagerHtml(total, cur).matchAll(/>([^<]+)<\/button>/g)].map((m) => m[1]).join(" ");
+eq("5개까지는 페이지 번호 없음", pagesOf(5, 1), "");
+eq("6개면 2페이지", pagesOf(6, 1), "1 2");
+eq("15개면 3페이지, 화살표 없음", pagesOf(15, 3), "1 2 3");
+eq("16개면 다음 화살표", pagesOf(16, 1), "1 2 3 ›");
+eq("4페이지로 가면 이전 화살표", pagesOf(16, 4), "‹ 4");
+eq("가운데 묶음은 양쪽 화살표", pagesOf(35, 5), "‹ 4 5 6 ›");
 eq("이벤트 당첨 종류", t.kindOf({ apply_types: ["이벤트 당첨"] }), "event");
 eq("유가 협찬 종류", t.kindOf({ apply_types: ["제품 제공", "유가 협찬"] }), "paid");
 eq("이벤트는 수령하면 완료", t.stageOf({ applied: true, selected: true, received: true, apply_types: ["이벤트 당첨"] }), "done");

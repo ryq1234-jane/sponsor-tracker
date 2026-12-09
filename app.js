@@ -743,7 +743,7 @@ function sortDone(arr) {
   return [...arr].sort((a, b) => doneDate(b).localeCompare(doneDate(a)) || b.created_at.localeCompare(a.created_at));
 }
 
-// "대기"·"미진행" 탭 정렬: 최근에 등록한 것부터 ("진행 중"은 sortItems: 마감일 가까운 순)
+// "대기"·"미진행"·"전체" 탭 정렬: 최근에 등록한 것부터 ("진행 중"은 sortItems: 마감일 가까운 순)
 const sortRecent = (arr) => [...arr].sort((a, b) => b.created_at.localeCompare(a.created_at));
 
 function matchesFilter(it) {
@@ -1129,13 +1129,47 @@ window.matchMedia?.("(min-width: 1024px)").addEventListener?.("change", (e) => {
   if (e.matches && calendarDialog.open) calendarDialog.close();
 });
 
+// ----- 페이지 넘기기: 한 페이지에 5개, 숫자는 3개씩 (넘으면 ‹ › 로 앞뒤 묶음) -----
+const PAGE_SIZE = 5;
+const PAGE_GROUP = 3;
+const pager = $("pager");
+let page = 1;
+let pageKey = ""; // 보고 있는 탭·분류·기간. 바뀌면 1페이지부터
+
+function pagerHtml(total, current) {
+  const pages = Math.ceil(total / PAGE_SIZE);
+  if (pages <= 1) return "";
+  const first = Math.floor((current - 1) / PAGE_GROUP) * PAGE_GROUP + 1;
+  const last = Math.min(first + PAGE_GROUP - 1, pages);
+  let html = first > 1 ? `<button type="button" data-page="${first - 1}" aria-label="이전 페이지 묶음">‹</button>` : "";
+  for (let p = first; p <= last; p++) {
+    html += `<button type="button" data-page="${p}" aria-label="${p}페이지"${p === current ? ' class="on" aria-current="page"' : ""}>${p}</button>`;
+  }
+  if (last < pages) html += `<button type="button" data-page="${last + 1}" aria-label="다음 페이지 묶음">›</button>`;
+  return html;
+}
+
+pager.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-page]");
+  if (!btn) return;
+  page = Number(btn.dataset.page);
+  render();
+  $("filters").scrollIntoView({ block: "start" }); // 새 페이지는 목록 맨 위부터
+});
+
 function render() {
   renderCalendars();
   if (settleDialog?.open) renderSettle();
 
-  const sorter = filter === "done" ? sortDone : ["applied", "declined"].includes(filter) ? sortRecent : sortItems;
+  const sorter = filter === "done" ? sortDone : filter === "active" ? sortItems : sortRecent;
   const shown = sorter(items.filter(matchesFilter));
-  list.innerHTML = shown.map(cardHtml).join("");
+  const key = [filter, npFilter, kindFilter, keepFilter, periodFrom, periodTo].join("|");
+  if (key !== pageKey) page = 1;
+  pageKey = key;
+  page = Math.min(page, Math.max(1, Math.ceil(shown.length / PAGE_SIZE))); // 지워서 페이지가 줄면 마지막 페이지로
+  list.innerHTML = shown.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(cardHtml).join("");
+  pager.innerHTML = pagerHtml(shown.length, page);
+  pager.hidden = shown.length <= PAGE_SIZE;
   restoreMemoSlides();
   updateMemoToggles();
 
@@ -1267,6 +1301,7 @@ list.addEventListener("click", (e) => {
 filterButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     filter = btn.dataset.filter;
+    page = 1; // 같은 탭을 다시 눌러도 첫 페이지로
     filterButtons.forEach((b) => b.classList.toggle("active", b === btn));
     render();
   });
@@ -1766,7 +1801,10 @@ editForm.addEventListener("submit", async (e) => {
   }
 
   if (editingId) items = items.map((it) => (it.id === editingId ? data : it));
-  else items.push(data);
+  else {
+    items.push(data);
+    page = 1; // 새로 추가한 건 첫 페이지 위쪽에 보이게
+  }
   render();
   closeEditor();
   showToast(editingId ? "수정했어요." : "추가했어요.");

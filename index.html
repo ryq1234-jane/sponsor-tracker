@@ -205,9 +205,10 @@
           </div>
         </div>
 
-        <!-- 목록 (리뷰 마감일 가까운 순) -->
+        <!-- 목록 (진행 중: 마감 가까운 순 / 완료: 최근 완료순 / 나머지: 최근 등록순) -->
         <main class="list" id="list"></main>
         <p class="empty" id="emptyMessage" hidden></p>
+        <nav class="pager" id="pager" aria-label="페이지" hidden></nav> <!-- 5개 넘으면 script에서 채움 -->
 
         <!-- 휴대폰: 목록 맨 아래 가운데에 마이페이지와 만든 사람 (PC는 왼쪽 달력 밑) -->
         <div class="mobile-foot">
