@@ -743,6 +743,9 @@ function sortDone(arr) {
   return [...arr].sort((a, b) => doneDate(b).localeCompare(doneDate(a)) || b.created_at.localeCompare(a.created_at));
 }
 
+// "미진행" 탭 정렬: 최근에 등록한 것부터
+const sortRecent = (arr) => [...arr].sort((a, b) => b.created_at.localeCompare(a.created_at));
+
 function matchesFilter(it) {
   const stage = stageOf(it);
   if (filter === "active") return isInProgress(it);
@@ -1130,7 +1133,8 @@ function render() {
   renderCalendars();
   if (settleDialog?.open) renderSettle();
 
-  const shown = (filter === "done" ? sortDone : sortItems)(items.filter(matchesFilter));
+  const sorter = filter === "done" ? sortDone : filter === "declined" ? sortRecent : sortItems;
+  const shown = sorter(items.filter(matchesFilter));
   list.innerHTML = shown.map(cardHtml).join("");
   restoreMemoSlides();
   updateMemoToggles();
